@@ -161,7 +161,8 @@ class KeyboardOverlay(QWidget):
         sx, sw = pad, (W - 2 * pad - tools_w - 3 * gap) / 3
         self.suggestion_keys = []
         for i in range(3):
-            self.suggestion_keys.append(Key("", ("suggest", i), rect=QRectF(sx + i * (sw + gap), pad, sw, bar_h - 4)))
+            label = self.suggestions[i] if i < len(self.suggestions) else ""   # a resize keeps the suggestions
+            self.suggestion_keys.append(Key(label, ("suggest", i), rect=QRectF(sx + i * (sw + gap), pad, sw, bar_h - 4)))
         tx = W - pad - tools_w
         tw = (tools_w - gap * (len(TOOLS) - 1)) / len(TOOLS)
         for i, k in enumerate(TOOLS):

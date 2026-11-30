@@ -25,3 +25,6 @@ HandPilot-dist/
 HandPilot-portable/
 *.zip
 *.tar.gz
+
+# Rendered promo videos (tools/promo/make_promo.py)
+HandPilot-promo-*.mp4
