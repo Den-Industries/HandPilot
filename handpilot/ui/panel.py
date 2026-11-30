@@ -11,54 +11,74 @@ from PySide6.QtWidgets import (QButtonGroup, QFrame, QGridLayout, QHBoxLayout, Q
                                QSizePolicy, QVBoxLayout, QWidget)
 
 from ..core.geometry import HAND_CONNECTIONS
+from ..i18n import tr
 from . import theme
 
-CHEATSHEET = {
-    "mouse": [("🖐", "Двигайте ладонью", "курсор следует за рукой"),
-              ("👌", "Большой + указательный", "клик · держите и ведите — перетаскивание"),
-              ("🖱", "Большой + средний", "правый клик"),
-              ("✊", "Кулак и движение", "прокрутка страницы"),
-              ("✌", "Победа + взмах", "→ ← Alt+Tab · ↑ обзор окон · ↓ рабочий стол"),
-              ("🤙", "Шака и наклон кисти", "вправо/влево — громкость + / −"),
-              ("🤘", "Рок + взмах · держать", "след./пред. трек · пауза"),
-              ("🤟", "Три пальца + взмах", "← назад · → вперёд · ↑ обновить"),
-              ("👍", "Держите большой палец вверх", "меню режимов")],
-    "keyboard": [("🖐", "Наведите ладонью", "на нужную клавишу"),
-                 ("👌", "Сведите пальцы", "нажать · держите на ⌫ — повтор"),
-                 ("💡", "Подсказки сверху", "дополняют слово целиком"),
-                 ("👍", "Держите большой палец вверх", "меню режимов")],
-    "dactyl": [("🤟", "Показывайте буквы", "русской дактильной азбуки"),
-               ("⏱", "Задержите жест", "на мгновение — буква напечатается"),
-               ("👍", "Большой палец вверх", "пробел (держать — меню)"),
-               ("👎", "Большой палец вниз", "стереть символ")],
-    "paused": [("⏸", "Управление на паузе", "камера следит только за жестом меню"),
-               ("👍", "Держите большой палец вверх", "чтобы вернуться")],
-}
+def cheatsheet(mode: str) -> list[tuple[str, str, str]]:
+    menu = ("👍", tr("Держите большой палец вверх", "Hold a thumbs-up"), tr("меню режимов", "mode menu"))
+    return {
+        "mouse": [("🖐", tr("Двигайте ладонью", "Move your palm"), tr("курсор следует за рукой", "the cursor follows")),
+                  ("👌", tr("Большой + указательный", "Thumb + index"),
+                   tr("клик · держите и ведите — перетаскивание", "click · hold and move to drag")),
+                  ("🖱", tr("Большой + средний", "Thumb + middle"), tr("правый клик", "right click")),
+                  ("✊", tr("Кулак и движение", "Fist and move"), tr("прокрутка страницы", "scroll the page")),
+                  ("🔍", tr("Щипки обеими руками", "Pinch with both hands"),
+                   tr("развести — приблизить · свести — отдалить", "spread to zoom in · close to zoom out")),
+                  ("✌", tr("Победа + взмах", "Victory + swipe"),
+                   tr("→ ← Alt+Tab · ↑ обзор окон · ↓ рабочий стол", "→ ← Alt+Tab · ↑ task view · ↓ desktop")),
+                  ("🤙", tr("Шака и наклон кисти", "Shaka and tilt"),
+                   tr("вправо/влево — громкость + / −", "right/left: volume + / −")),
+                  ("🤘", tr("Рок + взмах · держать", "Rock + swipe · hold"),
+                   tr("след./пред. трек · пауза", "next/previous track · pause")),
+                  ("🤟", tr("Три пальца + взмах", "Three fingers + swipe"),
+                   tr("← назад · → вперёд · ↑ обновить", "← back · → forward · ↑ reload")),
+                  menu],
+        "keyboard": [("🖐", tr("Наведите ладонью", "Hover with your palm"), tr("на нужную клавишу", "over a key")),
+                     ("👌", tr("Сведите пальцы", "Pinch"),
+                      tr("нажать · держите на ⌫ — повтор", "press · hold on ⌫ to repeat")),
+                     ("💡", tr("Подсказки сверху", "Suggestions on top"),
+                      tr("дополняют слово целиком", "complete the whole word")),
+                     menu],
+        "dactyl": [("🤟", tr("Показывайте буквы", "Show letters"),
+                    tr("русской дактильной азбуки", "of the Russian manual alphabet")),
+                   ("⏱", tr("Задержите жест", "Hold the sign"),
+                    tr("на мгновение — буква напечатается", "for a moment and it is typed")),
+                   ("👍", tr("Большой палец вверх", "Thumbs-up"), tr("пробел (держать — меню)", "space (hold: menu)")),
+                   ("👎", tr("Большой палец вниз", "Thumbs-down"),
+                    tr("стереть символ · кивок — ещё один", "delete a character · nod: one more"))],
+        "paused": [("⏸", tr("Управление на паузе", "Control is paused"),
+                    tr("камера следит только за жестом меню", "only the menu gesture is watched")),
+                   ("👍", tr("Держите большой палец вверх", "Hold a thumbs-up"), tr("чтобы вернуться", "to resume"))],
+    }[mode]
 
 
 def describe(st) -> str:
     if not st.hand:
-        return "Рука не видна"
+        return tr("Рука не видна", "No hand in view")
     g = st.gesture
     if g.hold_progress > 0:
-        return "Меню…"
+        return tr("Меню…", "Menu…")
     if st.mode == "mouse":
+        if st.zooming:
+            return tr("Масштаб: разводите / сводите руки", "Zoom: spread / close your hands")
         if st.scrolling:
-            return "Прокрутка"
+            return tr("Прокрутка", "Scrolling")
         if st.dragging:
-            return "Перетаскивание"
+            return tr("Перетаскивание", "Dragging")
         if g.pinch == "left":
-            return "Клик"
+            return tr("Клик", "Click")
         if g.pinch == "right":
-            return "Правый клик"
-        special = {"shaka": "Громкость (наклоняйте кисть)", "victory": "Окна: взмах в сторону",
-                   "rock": "Музыка: взмах / держать", "three": "Браузер: взмах"}
-        return special.get(g.pose, "Указатель")
+            return tr("Правый клик", "Right click")
+        special = {"shaka": tr("Громкость (наклоняйте кисть)", "Volume (tilt your hand)"),
+                   "victory": tr("Окна: взмах в сторону", "Windows: swipe sideways"),
+                   "rock": tr("Музыка: взмах / держать", "Music: swipe / hold"),
+                   "three": tr("Браузер: взмах", "Browser: swipe")}
+        return special.get(g.pose, tr("Указатель", "Pointer"))
     if st.mode == "dactyl":
-        return f"Буква: {st.dactyl.label}" if st.dactyl.label else "Покажите букву"
+        return tr("Буква: ", "Letter: ") + st.dactyl.label if st.dactyl.label else tr("Покажите букву", "Show a letter")
     if st.mode == "keyboard":
-        return "Нажатие" if g.pinch else "Наведение"
-    return "Пауза"
+        return tr("Нажатие", "Press") if g.pinch else tr("Наведение", "Hover")
+    return tr("Пауза", "Paused")
 
 
 class PreviewView(QWidget):
@@ -68,7 +88,7 @@ class PreviewView(QWidget):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.image: Optional[QImage] = None
         self.state = None
-        self.message = "Запуск камеры…"
+        self.message = tr("Запуск камеры…", "Starting the camera…")
 
     def set_state(self, st) -> None:
         self.state = st
@@ -135,9 +155,10 @@ class PreviewView(QWidget):
             p.drawLine(pts[4], pts[8])
 
     def _draw_chips(self, p: QPainter, target: QRectF, st) -> None:
-        chips = [f"{st.fps:4.0f} к/с", f"{st.latency_ms:3.0f} мс"]
+        chips = [f"{st.fps:4.0f} {tr('к/с', 'fps')}", f"{st.latency_ms:3.0f} {tr('мс', 'ms')}"]
         if st.hand:
-            chips.append({"Right": "правая рука", "Left": "левая рука"}.get(st.handedness, "рука"))
+            chips.append({"Right": tr("правая рука", "right hand"),
+                          "Left": tr("левая рука", "left hand")}.get(st.handedness, tr("рука", "hand")))
         x = target.left() + 12
         p.setFont(theme.font(9, QFont.Weight.Medium))
         for text in chips:
@@ -187,17 +208,17 @@ class ControlPanel(QMainWindow):
 
         title = QLabel("HandPilot")
         title.setObjectName("h1")
-        sub = QLabel("Управление компьютером жестами")
-        sub.setObjectName("dim")
+        self.subtitle = QLabel()
+        self.subtitle.setObjectName("dim")
         side.addWidget(title)
-        side.addWidget(sub)
+        side.addWidget(self.subtitle)
 
         modes = QGridLayout()
         modes.setSpacing(6)
         self.mode_group = QButtonGroup(self)
         self.mode_buttons = {}
         for m in ("mouse", "keyboard", "dactyl", "paused"):
-            b = QPushButton(f"{theme.MODE_ICONS[m]}  {theme.MODE_TITLES[m]}")
+            b = QPushButton()
             b.setCheckable(True)
             b.clicked.connect(lambda _=False, mode=m: self.mode_requested.emit(mode))
             self.mode_group.addButton(b)
@@ -214,25 +235,40 @@ class ControlPanel(QMainWindow):
         self.cheat_layout.setSpacing(10)
         side.addWidget(self.cheat, 1)
 
-        hot = QLabel("Ctrl+Alt+H — пауза · Ctrl+Alt+M — мышь\nCtrl+Alt+K — клавиатура · Ctrl+Alt+D — дактиль")
-        hot.setObjectName("dim")
-        side.addWidget(hot)
+        self.hotkeys_hint = QLabel()
+        self.hotkeys_hint.setObjectName("dim")
+        side.addWidget(self.hotkeys_hint)
 
         btns = QHBoxLayout()
-        b_set = QPushButton("⚙  Настройки")
-        b_set.clicked.connect(self.settings_requested)
-        b_tut = QPushButton("🎓  Обучение")
-        b_tut.clicked.connect(self.tutorial_requested)
-        b_hide = QPushButton("Свернуть в трей")
-        b_hide.setObjectName("ghost")
-        b_hide.clicked.connect(self.hide)
-        btns.addWidget(b_set)
-        btns.addWidget(b_tut)
+        self.b_set = QPushButton()
+        self.b_set.clicked.connect(self.settings_requested)
+        self.b_tut = QPushButton()
+        self.b_tut.clicked.connect(self.tutorial_requested)
+        self.b_hide = QPushButton()
+        self.b_hide.setObjectName("ghost")
+        self.b_hide.clicked.connect(self.hide)
+        btns.addWidget(self.b_set)
+        btns.addWidget(self.b_tut)
         btns.addStretch(1)
-        btns.addWidget(b_hide)
+        btns.addWidget(self.b_hide)
         side.addLayout(btns)
         self._mode = None
-        self.set_mode("mouse")
+        self.retranslate()
+
+    def retranslate(self) -> None:
+        self.subtitle.setText(tr("Управление компьютером жестами", "Control your computer with hand gestures"))
+        for m, b in self.mode_buttons.items():
+            b.setText(f"{theme.MODE_ICONS[m]}  {theme.mode_title(m)}")
+        self.hotkeys_hint.setText(tr("Ctrl+Alt+H — пауза · Ctrl+Alt+M — мышь\n"
+                                     "Ctrl+Alt+K — клавиатура · Ctrl+Alt+D — дактиль",
+                                     "Ctrl+Alt+H pause · Ctrl+Alt+M mouse\n"
+                                     "Ctrl+Alt+K keyboard · Ctrl+Alt+D fingerspelling"))
+        self.b_set.setText(tr("⚙  Настройки", "⚙  Settings"))
+        self.b_tut.setText(tr("🎓  Обучение", "🎓  Tutorial"))
+        self.b_hide.setText(tr("Свернуть в трей", "Hide to tray"))
+        mode, self._mode = self._mode or "mouse", None
+        self.set_mode(mode)
+        self.preview.update()
 
     def set_mode(self, mode: str) -> None:
         if mode == self._mode:
@@ -243,10 +279,10 @@ class ControlPanel(QMainWindow):
             item = self.cheat_layout.takeAt(0)
             if item.widget():
                 item.widget().deleteLater()
-        head = QLabel(f"Жесты · {theme.MODE_TITLES[mode]}")
+        head = QLabel(f"{tr('Жесты', 'Gestures')} · {theme.mode_title(mode)}")
         head.setObjectName("h2")
         self.cheat_layout.addWidget(head)
-        for icon, title, desc in CHEATSHEET[mode]:
+        for icon, title, desc in cheatsheet(mode):
             row = QHBoxLayout()
             ic = QLabel(icon)
             ic.setFont(theme.font(20))

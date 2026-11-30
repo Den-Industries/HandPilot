@@ -23,6 +23,9 @@ class InputBackend(Protocol):
     def scroll(self, dx: float, dy: float) -> None:
         """Wheel notches (1.0 = one notch); fractional values are accumulated."""
 
+    def zoom(self, notches: int) -> None:
+        """Ctrl + mouse wheel (notches > 0 zooms in)."""
+
     def type_text(self, text: str) -> None:
         ...
 
@@ -54,6 +57,9 @@ class DryRunInput:
         pass
 
     def scroll(self, dx, dy):
+        pass
+
+    def zoom(self, notches):
         pass
 
     def type_text(self, text):

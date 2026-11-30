@@ -123,6 +123,12 @@ class WindowsInput:
         if events:
             _send(*events)
 
+    def zoom(self, notches: int) -> None:
+        """Ctrl + wheel: positive zooms in."""
+        if notches:
+            _send(_key(VK["ctrl"]), _mouse(MOUSEEVENTF_WHEEL, int(notches) * WHEEL_DELTA),
+                  _key(VK["ctrl"], flags=KEYEVENTF_KEYUP))
+
     def type_text(self, text: str) -> None:
         events = []
         for ch in text:

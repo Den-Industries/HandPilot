@@ -12,6 +12,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QFont, QGuiApplication, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 
+from ..i18n import tr
 from . import sound, theme
 from .winutil import apply_no_activate, make_overlay
 
@@ -99,14 +100,14 @@ class ModeMenu(QWidget):
             p.setFont(theme.font(22))
             p.drawText(QRectF(lc.x() - 60, lc.y() - 34, 120, 36), Qt.AlignmentFlag.AlignCenter, theme.MODE_ICONS[item])
             p.setFont(theme.font(11, QFont.Weight.DemiBold))
-            p.drawText(QRectF(lc.x() - 70, lc.y() + 2, 140, 26), Qt.AlignmentFlag.AlignCenter, theme.MODE_TITLES[item])
+            p.drawText(QRectF(lc.x() - 70, lc.y() + 2, 140, 26), Qt.AlignmentFlag.AlignCenter, theme.mode_title(item))
 
         p.setPen(QPen(theme.BORDER, 1))
         p.setBrush(theme.with_alpha(theme.SURFACE, 240))
         p.drawEllipse(c, inner - 6, inner - 6)
         p.setPen(theme.TEXT_DIM)
         p.setFont(theme.font(9.5))
-        p.drawText(QRectF(c.x() - 60, c.y() - 20, 120, 40), Qt.AlignmentFlag.AlignCenter, "отмена")
+        p.drawText(QRectF(c.x() - 60, c.y() - 20, 120, 40), Qt.AlignmentFlag.AlignCenter, tr("отмена", "cancel"))
 
         if self.pointer is not None:
             pt = self.pointer

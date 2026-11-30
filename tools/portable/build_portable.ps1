@@ -58,8 +58,8 @@ Write-Host "5/7 launcher"
 & C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:winexe /optimize+ /out:"$Bundle\HandPilot.exe" /r:System.Windows.Forms.dll "$Here\Launcher.cs"
 if ($LASTEXITCODE) { throw "csc failed" }
 [IO.File]::WriteAllText("$Bundle\HandPilot-debug.bat", "@echo off`r`nchcp 65001 >nul`r`nset PYTHONNOUSERSITE=1`r`ncd /d `"%~dp0app`"`r`n`"%~dp0runtime\python.exe`" HandPilot.pyw --debug %*`r`necho.`r`necho Exit code: %errorlevel%`r`npause`r`n", (New-Object Text.UTF8Encoding($false)))
-Copy-Item "$Here\portable-readme.txt" "$Bundle\ПРОЧТИ-МЕНЯ.txt"
-Copy-Item "$Src\README.md" "$Bundle\README.md"
+Copy-Item "$Here\portable-readme.txt" "$Bundle\READ-ME-FIRST.txt"
+Copy-Item "$Src\README.md", "$Src\README.ru.md" "$Bundle\"
 
 Write-Host "6/7 smoke test (imports with the bundled interpreter only)"
 Push-Location C:\

@@ -13,7 +13,8 @@ from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
 from .. import platform as plat
 from ..config import Settings, config_dir
 from ..core.camera import list_cameras
-from ..engine.engine import Engine, FrameState
+from ..engine.engine import MODES, Engine, FrameState
+from ..i18n import LANGUAGES, language, set_language, tr
 from . import sound, theme
 from .hud import CursorHud, DactylPanel, Toast
 from .keyboard import KeyboardOverlay
@@ -24,12 +25,17 @@ from .settings_dialog import SettingsDialog
 
 log = logging.getLogger(__name__)
 
-MODE_TOASTS = {
-    "mouse": "Мышь — ведите ладонью, щипок = клик",
-    "keyboard": "Клавиатура — наведите и сведите пальцы",
-    "dactyl": "Дактиль — показывайте буквы",
-    "paused": "Пауза — держите 👍, чтобы продолжить",
-}
+
+
+def mode_toast(mode: str) -> str:
+    return {
+        "mouse": tr("Мышь — ведите ладонью, щипок = клик", "Mouse: move your palm, pinch = click"),
+        "keyboard": tr("Клавиатура — наведите и сведите пальцы", "Keyboard: hover a key and pinch"),
+        "dactyl": tr("Дактиль — показывайте буквы", "Fingerspelling: show the letters"),
+        "paused": tr("Пауза — держите 👍, чтобы продолжить", "Paused: hold 👍 to resume"),
+    }[mode]
+
+
 HOTKEYS = {"ctrl+alt+h": "pause", "ctrl+alt+m": "mouse", "ctrl+alt+k": "keyboard", "ctrl+alt+d": "dactyl"}
 
 
@@ -45,6 +51,7 @@ class HandPilotApp(QObject):
         self.qapp = qapp
         self.video, self.inject = video, inject
         self.settings = Settings.load()
+        set_language(self.settings.ui.language)
         self.input = plat.create_input()
         if not inject:
             from ..platform.base import DryRunInput
@@ -103,6 +110,8 @@ class HandPilotApp(QObject):
             self.engine.close_menu()
 
     def on_hotkey(self, action: str) -> None:
+        if self.engine is None:
+            return
         if action == "pause":
             self.engine.toggle_pause()
         else:
@@ -119,6 +128,8 @@ class HandPilotApp(QObject):
             self.toast.show_message(st.notice, theme.ACCENT, 1.0)
 
         self.panel.set_state(st)
+        if self.engine is not None:     # no point scaling preview frames nobody sees
+            self.engine.preview_enabled = self.settings.ui.show_preview and self.panel.isVisible()
         overlay_mode = not st.menu_open
         self.hud.set_state(st, active=overlay_mode and st.mode == "mouse" and self.settings.ui.show_hud)
 
@@ -154,34 +165,62 @@ class HandPilotApp(QObject):
         for m, act in self.mode_actions.items():
             act.setChecked(m == mode)
         self.tray.setIcon(theme.app_icon(color=theme.MODE_COLORS[mode]))
-        self.tray.setToolTip(f"HandPilot — {theme.MODE_TITLES[mode]}")
+        self.tray.setToolTip(f"HandPilot — {theme.mode_title(mode)}")
         if not first:
-            self.toast.show_message(MODE_TOASTS[mode], theme.MODE_COLORS[mode])
+            self.toast.show_message(mode_toast(mode), theme.MODE_COLORS[mode])
             if mode == "dactyl" and self.engine and not self.engine.speller.available:
-                self.toast.show_message("Модель дактиля не найдена — запустите обучение", theme.WARN, 3.0)
+                self.toast.show_message(tr("Модель дактиля не найдена — запустите обучение",
+                                           "Fingerspelling model not found: run the training first"),
+                                        theme.WARN, 3.0)
 
     # ------------------------------------------------------------------ tray
     def _build_tray(self) -> None:
         self.tray = QSystemTrayIcon(theme.app_icon(), self)
-        menu = QMenu()
-        menu.addAction("Показать панель", self._show_panel)
+        self.tray_menu = QMenu()
+        self.tray.setContextMenu(self.tray_menu)
+        self._fill_tray_menu()
+        self.tray.activated.connect(lambda r: self._show_panel() if r == QSystemTrayIcon.ActivationReason.Trigger else None)
+        self.tray.show()
+
+    def _fill_tray_menu(self) -> None:
+        menu = self.tray_menu
+        menu.clear()
+        menu.addAction(tr("Показать панель", "Show panel"), self._show_panel)
         menu.addSeparator()
         group = QActionGroup(menu)
         self.mode_actions = {}
-        for m in ("mouse", "keyboard", "dactyl", "paused"):
-            a = QAction(f"{theme.MODE_ICONS[m]}  {theme.MODE_TITLES[m]}", menu, checkable=True)
+        for m in MODES:
+            a = QAction(f"{theme.MODE_ICONS[m]}  {theme.mode_title(m)}", menu, checkable=True)
+            a.setChecked(m == self.mode)
             a.triggered.connect(lambda _=False, mode=m: self.set_mode(mode))
             group.addAction(a)
             menu.addAction(a)
             self.mode_actions[m] = a
         menu.addSeparator()
-        menu.addAction("Настройки…", self.open_settings)
-        menu.addAction("Обучение", self.start_tutorial)
+        langs = menu.addMenu(tr("Язык / Language", "Language / Язык"))
+        lang_group = QActionGroup(langs)
+        for code, name in LANGUAGES.items():
+            a = QAction(name, langs, checkable=True)
+            a.setChecked(code == language())
+            a.triggered.connect(lambda _=False, c=code: self.set_ui_language(c))
+            lang_group.addAction(a)
+            langs.addAction(a)
+        menu.addAction(tr("Настройки…", "Settings…"), self.open_settings)
+        menu.addAction(tr("Обучение", "Tutorial"), self.start_tutorial)
         menu.addSeparator()
-        menu.addAction("Выход", self.quit)
-        self.tray.setContextMenu(menu)
-        self.tray.activated.connect(lambda r: self._show_panel() if r == QSystemTrayIcon.ActivationReason.Trigger else None)
-        self.tray.show()
+        menu.addAction(tr("Выход", "Quit"), self.quit)
+
+    def set_ui_language(self, code: str) -> None:
+        """Switches the interface language live and remembers the choice."""
+        self.settings.ui.language = code
+        self.settings.save()
+        set_language(code)
+        self._fill_tray_menu()
+        self.panel.retranslate()
+        if self.mode:
+            self.tray.setToolTip(f"HandPilot — {theme.mode_title(self.mode)}")
+        for w in (self.keyboard, self.menu, self.dactyl, self.onboarding, self.hud):
+            w.update()
 
     def _show_panel(self) -> None:
         self.panel.showNormal()
@@ -190,18 +229,33 @@ class HandPilotApp(QObject):
 
     # ------------------------------------------------------------------ dialogs
     def open_settings(self) -> None:
-        dlg = SettingsDialog(copy.deepcopy(self.settings), list_cameras() if not self.video else [0], self.panel)
+        if getattr(self, "_settings_open", False):
+            return
+        self._settings_open = True
+        try:
+            self._run_settings()
+        finally:
+            self._settings_open = False
+
+    def _run_settings(self) -> None:
+        # Never probe the camera the engine is using: reopening it kills the live stream.
+        busy = self.settings.camera.index if self.engine is not None else None
+        cameras = list_cameras(in_use=busy) if not self.video else [0]
+        dlg = SettingsDialog(copy.deepcopy(self.settings), cameras, self.panel)
         restart = {"needed": False}
         dlg.changed.connect(self._apply_settings)
         dlg.camera_changed.connect(lambda: restart.__setitem__("needed", True))
         autostart_before = self.settings.ui.autostart
+        language_before = self.settings.ui.language
         dlg.exec()
         self.settings.save()
+        if self.settings.ui.language != language_before:
+            self.set_ui_language(self.settings.ui.language)
         if self.settings.ui.autostart != autostart_before:
             try:
                 plat.set_autostart(self.settings.ui.autostart)
             except OSError as e:
-                self.toast.show_message(f"Автозапуск: {e}", theme.WARN, 3.0)
+                self.toast.show_message(tr(f"Автозапуск: {e}", f"Autostart: {e}"), theme.WARN, 3.0)
         if restart["needed"]:
             self.start_engine()
 
@@ -221,7 +275,8 @@ class HandPilotApp(QObject):
         self.settings.save()
         if self.engine and self.engine.menu_open:
             self.engine.close_menu()
-        self.toast.show_message("Готово! Подсказки по жестам — в панели HandPilot", theme.ACCENT, 3.0)
+        self.toast.show_message(tr("Готово! Подсказки по жестам — в панели HandPilot",
+                                   "All set! The gesture cheat sheet is in the HandPilot panel"), theme.ACCENT, 3.0)
 
     def quit(self) -> None:
         if self.engine:
@@ -246,7 +301,9 @@ def run(video: str = "", inject: bool = True) -> int:
 
     lock = QLockFile(os.path.join(config_dir(), "handpilot.lock"))
     if not lock.tryLock(100):
-        QMessageBox.information(None, "HandPilot", "HandPilot уже запущен — ищите значок в трее.")
+        set_language(Settings.load().ui.language)
+        QMessageBox.information(None, "HandPilot", tr("HandPilot уже запущен — ищите значок в трее.",
+                                                      "HandPilot is already running: look for its tray icon."))
         return 0
     app = HandPilotApp(qapp, video=video, inject=inject)
     qapp.aboutToQuit.connect(lambda: app.engine and app.engine.stop())

@@ -17,6 +17,7 @@ from PySide6.QtGui import QFont, QGuiApplication, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
 from ..config import KeyboardSettings
+from ..i18n import language, tr
 from ..text.predictor import WordPredictor
 from . import sound, theme
 from .winutil import apply_no_activate, make_overlay
@@ -38,7 +39,7 @@ def _chars(s: str) -> list[Key]:
 
 def _bottom_row(lang_label: str) -> list[Key]:
     return [Key("123", ("layer", "sym"), 1.5), Key(lang_label, ("lang",), 1.3), Key(",", ("char", ",")),
-            Key("пробел" if lang_label == "EN" else "space", ("char", " "), 5.0), Key(".", ("char", ".")),
+            Key("space", ("char", " "), 5.0), Key(".", ("char", ".")),
             Key("↵", ("key", "enter"), 1.6, accent=True), Key("✕", ("close",), 1.2)]
 
 
@@ -51,18 +52,30 @@ LAYOUTS = {
            _bottom_row("RU")],
     "sym": [_chars("1234567890"), _chars("-/:;()₽&@\""),
             [Key("#+=", ("layer", "sym2"), 1.5), *_chars(".,?!'%*"), Key("⌫", ("key", "backspace"), 1.5, repeat=True)],
-            [Key("абв", ("layer", "main"), 1.5), Key("⇥", ("key", "tab"), 1.3), Key("←", ("key", "left"), repeat=True),
-             Key("пробел", ("char", " "), 4.0), Key("→", ("key", "right"), repeat=True),
+            [Key("abc", ("layer", "main"), 1.5), Key("⇥", ("key", "tab"), 1.3), Key("←", ("key", "left"), repeat=True),
+             Key("space", ("char", " "), 4.0), Key("→", ("key", "right"), repeat=True),
              Key("↵", ("key", "enter"), 1.6, accent=True), Key("✕", ("close",), 1.2)]],
     "sym2": [_chars("[]{}#%^*+="), _chars("_\\|~<>$€£•"),
              [Key("123", ("layer", "sym"), 1.5), *_chars(".,?!'`§"), Key("⌫", ("key", "backspace"), 1.5, repeat=True)],
-             [Key("абв", ("layer", "main"), 1.5), Key("↑", ("key", "up"), repeat=True), Key("↓", ("key", "down"), repeat=True),
-              Key("пробел", ("char", " "), 4.0), Key("Esc", ("key", "esc"), 1.3),
+             [Key("abc", ("layer", "main"), 1.5), Key("↑", ("key", "up"), repeat=True), Key("↓", ("key", "down"), repeat=True),
+              Key("space", ("char", " "), 4.0), Key("Esc", ("key", "esc"), 1.3),
               Key("↵", ("key", "enter"), 1.6, accent=True), Key("✕", ("close",), 1.2)]],
 }
 
-TOOLS = [Key("↶ Отменить", ("combo", "z", ("ctrl",))), Key("Копировать", ("combo", "c", ("ctrl",))),
-         Key("Вставить", ("combo", "v", ("ctrl",))), Key("Выделить всё", ("combo", "a", ("ctrl",)))]
+TOOLS = [Key("undo", ("combo", "z", ("ctrl",))), Key("copy", ("combo", "c", ("ctrl",))),
+         Key("paste", ("combo", "v", ("ctrl",))), Key("select_all", ("combo", "a", ("ctrl",)))]
+
+
+def _label(k: Key, lang: str) -> str:
+    """Display text: layout words follow the typing language, edit tools the UI language."""
+    if k.action == ("char", " "):
+        return "пробел" if lang == "ru" else "space"
+    if k.action == ("layer", "main"):
+        return "абв" if lang == "ru" else "abc"
+    if k.action[0] == "combo":
+        return {"undo": tr("↶ Отменить", "↶ Undo"), "copy": tr("Копировать", "Copy"),
+                "paste": tr("Вставить", "Paste"), "select_all": tr("Выделить всё", "Select all")}[k.label]
+    return k.label
 
 
 class KeyboardOverlay(QWidget):
@@ -74,7 +87,7 @@ class KeyboardOverlay(QWidget):
         make_overlay(self, click_through=False)
         self.cfg = cfg
         self.input = input_backend
-        self.lang = cfg.layout if cfg.layout in ("ru", "en") else "ru"
+        self.lang = cfg.layout if cfg.layout in ("ru", "en") else language()
         self.layer = "main"
         self.shift = False
         self.caps = False
@@ -324,7 +337,9 @@ class KeyboardOverlay(QWidget):
                 p.setPen(QPen(theme.ACCENT, 3))
                 p.drawLine(QPointF(r.left() + 8, r.bottom() - 5),
                            QPointF(r.left() + 8 + (r.width() - 16) * min(frac, 1), r.bottom() - 5))
-            label = k.label.upper() if (upper and k.action[0] == "char" and len(k.label) == 1) else k.label
+            label = _label(k, self.lang)
+            if upper and k.action[0] == "char" and len(label) == 1:
+                label = label.upper()
             p.setPen(theme.BG if pressed else theme.TEXT)
             size = 20 if len(label) == 1 else 11.5
             p.setFont(theme.font(min(size, r.height() * 0.32), QFont.Weight.Medium))

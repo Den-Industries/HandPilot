@@ -169,7 +169,7 @@ class Fingerspeller:
             scale = float(np.linalg.norm(norm_pts[0, :2] - norm_pts[9, :2]))
             if self.flick.update(palm_y, t, scale):
                 self.nod_last = t   # a nod is itself proof the user is still deleting
-                st.committed = ""
+                st.committed = COMMANDS["dislike"]
                 st.progress = 1.0
                 return st
             if not confident:

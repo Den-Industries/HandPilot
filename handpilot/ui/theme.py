@@ -6,6 +6,8 @@ import sys
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap
 
+from ..i18n import tr
+
 BG = QColor(18, 20, 28)
 SURFACE = QColor(30, 33, 45)
 SURFACE_HI = QColor(44, 48, 64)
@@ -23,7 +25,13 @@ MODE_COLORS = {
     "dactyl": QColor(96, 165, 250),
     "paused": TEXT_DIM,
 }
-MODE_TITLES = {"mouse": "Мышь", "keyboard": "Клавиатура", "dactyl": "Дактиль", "paused": "Пауза"}
+
+
+def mode_title(mode: str) -> str:
+    return {"mouse": tr("Мышь", "Mouse"), "keyboard": tr("Клавиатура", "Keyboard"),
+            "dactyl": tr("Дактиль", "Fingerspelling"), "paused": tr("Пауза", "Paused")}[mode]
+
+
 MODE_ICONS = {"mouse": "🖱", "keyboard": "⌨", "dactyl": "🤟", "paused": "⏸"}
 
 FONT_FAMILY = "Segoe UI Variable Text" if sys.platform == "win32" else "Ubuntu"

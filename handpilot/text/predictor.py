@@ -35,11 +35,11 @@ class WordPredictor:
         except (OSError, ValueError):
             self.user = {}
         self.sorted_words = sorted(set(self.freq) | set(self.user))
+        self.top_freq = max(self.freq.values(), default=1.0)
 
     def _score(self, w: str) -> float:
         # A word the user typed a few times beats the generic list.
-        top = max(self.freq.values(), default=1.0)
-        return self.freq.get(w, 0.0) + self.user.get(w, 0) * top * 0.02
+        return self.freq.get(w, 0.0) + self.user.get(w, 0) * self.top_freq * 0.02
 
     def suggest(self, prefix: str, n: int = 3) -> list[str]:
         p = prefix.lower()
@@ -68,8 +68,11 @@ class WordPredictor:
             self.user[w] = self.user.get(w, 0) + 1
             if w not in self.freq and self.user[w] == 1:
                 bisect.insort(self.sorted_words, w)
+            data = dict(self.user)
         try:
-            with open(self.user_path, "w", encoding="utf-8") as f:
-                json.dump(self.user, f, ensure_ascii=False)
+            tmp = self.user_path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False)
+            os.replace(tmp, self.user_path)
         except OSError:
             pass

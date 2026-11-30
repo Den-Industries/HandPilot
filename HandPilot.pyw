@@ -20,8 +20,14 @@ def _report_crash() -> None:
             f.write(text)
         if sys.platform == "win32":
             import ctypes
-            ctypes.windll.user32.MessageBoxW(
-                0, f"HandPilot не смог запуститься.\n\n{text[-700:]}\n\nПодробности: {path}", "HandPilot", 0x10)
+            try:
+                from handpilot.config import Settings
+                from handpilot.i18n import set_language, tr
+                set_language(Settings.load().ui.language)
+                head, more = tr("HandPilot не смог запуститься.", "HandPilot failed to start."), tr("Подробности", "Details")
+            except Exception:
+                head, more = "HandPilot failed to start.", "Details"
+            ctypes.windll.user32.MessageBoxW(0, f"{head}\n\n{text[-700:]}\n\n{more}: {path}", "HandPilot", 0x10)
     except Exception:
         pass
 

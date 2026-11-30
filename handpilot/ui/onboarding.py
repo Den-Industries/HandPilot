@@ -6,21 +6,38 @@ from PySide6.QtCore import QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QFont, QGuiApplication, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
+from ..i18n import tr
 from . import sound, theme
 from .winutil import apply_no_activate, make_overlay
 
-STEPS = [
-    ("🖐", "Покажите ладонь камере", "Держите руку в 40–70 см от камеры, ладонью к экрану.",
-     lambda st, m: st.hand and st.quality > 0.7),
-    ("↔", "Подвигайте курсор", "Ведите ладонью — курсор движется следом. Достаточно небольших движений.",
-     lambda st, m: m.get("moved", 0) > 0.6),
-    ("👌", "Клик: сведите большой и указательный", "Кольцо у курсора заполняется — когда пальцы сомкнутся, будет клик.",
-     lambda st, m: m.get("clicks", 0) >= 2),
-    ("✊", "Прокрутка: сожмите кулак", "…и двигайте кулаком вверх-вниз, будто тянете страницу.",
-     lambda st, m: m.get("scroll", 0) > 0.4),
-    ("👍", "Меню: держите большой палец вверх", "Удерживайте, пока не заполнится кольцо. Там — клавиатура и дактиль.",
-     lambda st, m: st.menu_open),
-]
+
+
+def steps() -> list:
+    return [
+        ("🖐", tr("Покажите ладонь камере", "Show your palm to the camera"),
+         tr("Держите руку в 40–70 см от камеры, ладонью к экрану.",
+            "Keep your hand 40–70 cm from the camera, palm facing the screen."),
+         lambda st, m: st.hand and st.quality > 0.7),
+        ("↔", tr("Подвигайте курсор", "Move the cursor"),
+         tr("Ведите ладонью — курсор движется следом. Достаточно небольших движений.",
+            "Move your palm and the cursor follows. Small movements are enough."),
+         lambda st, m: m.get("moved", 0) > 0.6),
+        ("👌", tr("Клик: сведите большой и указательный", "Click: pinch thumb and index"),
+         tr("Кольцо у курсора заполняется — когда пальцы сомкнутся, будет клик.",
+            "The ring around the cursor fills up; when the fingers touch, it clicks."),
+         lambda st, m: m.get("clicks", 0) >= 2),
+        ("✊", tr("Прокрутка: сожмите кулак", "Scroll: make a fist"),
+         tr("…и двигайте кулаком вверх-вниз, будто тянете страницу.",
+            "…and move it up and down as if dragging the page."),
+         lambda st, m: m.get("scroll", 0) > 0.4),
+        ("👍", tr("Меню: держите большой палец вверх", "Menu: hold a thumbs-up"),
+         tr("Удерживайте, пока не заполнится кольцо. Там — клавиатура и дактиль.",
+            "Hold it until the ring fills. The keyboard and fingerspelling are there."),
+         lambda st, m: st.menu_open),
+    ]
+
+
+STEPS_COUNT = len(steps())
 
 
 class Onboarding(QWidget):
@@ -46,7 +63,7 @@ class Onboarding(QWidget):
         self.timer.start()
 
     def feed(self, st) -> None:
-        if not self.isVisible() or self.step >= len(STEPS):
+        if not self.isVisible() or self.step >= STEPS_COUNT:
             return
         m = self.metrics
         if st.hand and st.landmarks is not None:
@@ -58,7 +75,7 @@ class Onboarding(QWidget):
             self.last_pos = c
         if st.gesture.pinch_started and self.step == 2:
             m["clicks"] = m.get("clicks", 0) + 1
-        if self.done_flash <= 0 and STEPS[self.step][3](st, m):
+        if self.done_flash <= 0 and steps()[self.step][3](st, m):
             self.done_flash = 1.0
             sound.play("pop")
         self.update()
@@ -69,7 +86,7 @@ class Onboarding(QWidget):
             if self.done_flash <= 0:
                 self.step += 1
                 self.metrics = {}
-                if self.step >= len(STEPS):
+                if self.step >= STEPS_COUNT:
                     self.timer.stop()
                     self.hide()
                     self.finished.emit()
@@ -77,16 +94,16 @@ class Onboarding(QWidget):
             self.update()
 
     def mousePressEvent(self, e):
-        # "Пропустить" in the corner.
+        # "Skip" in the corner.
         if e.position().x() > self.W - 120 and e.position().y() < 44:
             self.timer.stop()
             self.hide()
             self.finished.emit()
 
     def paintEvent(self, _):
-        if self.step >= len(STEPS):
+        if self.step >= STEPS_COUNT:
             return
-        icon, title, desc, _ = STEPS[self.step]
+        icon, title, desc, _ = steps()[self.step]
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         rect = QRectF(self.rect()).adjusted(1, 1, -1, -1)
@@ -98,8 +115,9 @@ class Onboarding(QWidget):
         p.setPen(theme.TEXT_DIM)
         p.setFont(theme.font(9))
         p.drawText(QRectF(24, 16, 300, 20), Qt.AlignmentFlag.AlignLeft,
-                   f"Знакомство · шаг {self.step + 1} из {len(STEPS)}")
-        p.drawText(QRectF(self.W - 120, 16, 96, 20), Qt.AlignmentFlag.AlignRight, "Пропустить ✕")
+                   tr(f"Знакомство · шаг {self.step + 1} из {STEPS_COUNT}",
+                      f"Getting started · step {self.step + 1} of {STEPS_COUNT}"))
+        p.drawText(QRectF(self.W - 120, 16, 96, 20), Qt.AlignmentFlag.AlignRight, tr("Пропустить ✕", "Skip ✕"))
 
         p.setFont(theme.font(40))
         p.setPen(theme.TEXT)
@@ -111,7 +129,7 @@ class Onboarding(QWidget):
         p.drawText(QRectF(130, 94, self.W - 154, 60), Qt.AlignmentFlag.AlignLeft | Qt.TextFlag.TextWordWrap, desc)
 
         # Progress dots.
-        for i in range(len(STEPS)):
+        for i in range(STEPS_COUNT):
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(theme.ACCENT if i < self.step or (i == self.step and self.done_flash > 0)
                        else theme.SURFACE_HI)

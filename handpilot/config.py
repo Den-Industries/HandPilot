@@ -64,11 +64,13 @@ class GestureSettings:
     shortcuts_enabled: bool = True   # swipes (Alt+Tab...), media keys and the volume "knob"
     swipe_distance: float = 2.0      # hand travel in palm sizes that counts as a swipe
     knob_step_deg: float = 12.0      # hand tilt per volume step
+    zoom_enabled: bool = True        # both hands pinched: spread = Ctrl+wheel up (zoom in), close = down
+    zoom_step: float = 0.12          # change of log(distance between the pinches) per wheel notch
 
 
 @dataclass
 class KeyboardSettings:
-    layout: str = "ru"           # "ru" | "en"
+    layout: str = ""             # "ru" | "en" | "" = same as the interface language
     dwell_ms: int = 0            # 0 = pinch to press; >0 = also press by hovering
     height_fraction: float = 0.38
     opacity: float = 0.94
@@ -84,6 +86,7 @@ class DactylSettings:
 
 @dataclass
 class UiSettings:
+    language: str = ""           # "en" | "ru" | "" = system language
     show_preview: bool = True
     show_hud: bool = True
     first_run: bool = True
@@ -106,8 +109,10 @@ class Settings:
         return os.path.join(config_dir(), "settings.json")
 
     def save(self) -> None:
-        with open(self.path, "w", encoding="utf-8") as f:
+        tmp = self.path + ".tmp"      # write-then-rename: a crash never leaves a half-written file
+        with open(tmp, "w", encoding="utf-8") as f:
             json.dump(asdict(self), f, ensure_ascii=False, indent=2)
+        os.replace(tmp, self.path)
 
     @classmethod
     def load(cls) -> "Settings":

@@ -1,12 +1,12 @@
 """
 datasetmanager.py
-Запуск без аргументов:
-  - Камера, ПРОБЕЛ – начать/остановить запись
-  - После остановки записи – сразу режим покадровой разметки
-  - Скелет строго совпадает с видео, т.к. данные не пересохраняются на диск
-  - S сохраняет CSV в папку data/datasets/
-  - ESC – выход
-Дополнительно: при старте можно нажать L, чтобы загрузить существующее видео и разметить.
+Run without arguments:
+  - Camera, SPACE starts/stops recording
+  - After recording stops, frame-by-frame labelling starts right away
+  - The skeleton matches the video exactly because nothing is re-encoded to disk in between
+  - S saves a CSV into data/datasets/
+  - ESC quits
+Also: press L at the start to load an existing video and label it.
 """
 
 import cv2
@@ -18,14 +18,14 @@ import time
 from tkinter import Tk, filedialog
 
 # ------------------------------
-# Конфигурация классов и клавиш
+# Classes and their keys
 # ------------------------------
 CLASSES = {
-    **{i: chr(i) for i in range(224, 256) if chr(i) != 'ё'},  # 32 русские буквы
+    **{i: chr(i) for i in range(224, 256) if chr(i) != 'ё'},  # 32 Russian letters
     49: '1', 50: '2', 51: '3', 52: '4', 53: '5',
     76: 'Like',      # L
     68: 'Dislike',   # D
-    32: 'None'       # пробел
+    32: 'None'       # space
 }
 CLASS_NAMES = {code: name for code, name in CLASSES.items()}
 
@@ -35,7 +35,7 @@ mp_hands = mp.solutions.hands
 mp_drawing = mp.solutions.drawing_utils
 
 # ------------------------------
-# DatasetManager – единый класс
+# DatasetManager: the whole tool in one class
 # ------------------------------
 class DatasetManager:
     def __init__(self):
@@ -48,34 +48,34 @@ class DatasetManager:
         self.cap = None
         self.recording = False
 
-        # Для разметки
-        self.frames = []          # кадры (изображения)
-        self.landmarks = []       # landmarks (список или None)
+        # Labelling state
+        self.frames = []          # frames (images)
+        self.landmarks = []       # landmarks (list or None)
         self.total_frames = 0
         self.current_idx = 0
         self.labels = []
         self.auto_advance = True
 
-        # Папки
+        # Folders
         self.record_dir = os.path.join(ROOT, "data", "records")
         os.makedirs(self.record_dir, exist_ok=True)
         self.dataset_dir = os.path.join(ROOT, "data", "datasets")
         os.makedirs(self.dataset_dir, exist_ok=True)
 
     # ----------------------------------------------------------------------
-    # Основной цикл
+    # Main loop
     # ----------------------------------------------------------------------
     def run(self):
-        """Главное меню/запись."""
+        """Main menu / recording."""
         self.cap = cv2.VideoCapture(0)
         if not self.cap.isOpened():
-            print("Не удалось открыть камеру")
+            print("Cannot open the camera")
             return
 
-        print("Жду действий:")
-        print("  ПРОБЕЛ – записать новое видео и разметить")
-        print("  L – загрузить существующее видео для разметки")
-        print("  ESC – выход")
+        print("Waiting for a key:")
+        print("  SPACE - record a new video and label it")
+        print("  L - load an existing video to label")
+        print("  ESC - quit")
 
         while True:
             ret, frame = self.cap.read()
@@ -88,7 +88,7 @@ class DatasetManager:
             key = cv2.waitKey(1) & 0xFF
             if key == 27:  # ESC
                 break
-            elif key == 32:  # Пробел – начать запись
+            elif key == 32:  # Space: start recording
                 self.record_and_label()
             elif key == ord('l') or key == ord('L'):
                 self.load_and_label()
@@ -97,11 +97,11 @@ class DatasetManager:
         cv2.destroyAllWindows()
 
     # ----------------------------------------------------------------------
-    # Запись + сразу разметка (без рассинхрона)
+    # Recording, then labelling right away (no desync)
     # ----------------------------------------------------------------------
     def record_and_label(self):
-        """Запись: копим кадры и landmarks в память, потом сразу разметка."""
-        print("Нажмите ПРОБЕЛ, чтобы начать запись...")
+        """Recording: keep frames and landmarks in memory, then label them right away."""
+        print("Press SPACE to start recording...")
         recording_started = False
         self.frames = []
         self.landmarks = []
@@ -115,12 +115,12 @@ class DatasetManager:
             results = self.detector.process(rgb)
             multi_hand = results.multi_hand_landmarks
 
-            # Сохраняем в память (исходный кадр и landmarks)
+            # Keep in memory (original frame and landmarks)
             if recording_started:
                 self.frames.append(frame.copy())
                 self.landmarks.append(multi_hand)
 
-            # Отображение
+            # Display
             display = frame.copy()
             if multi_hand:
                 for hand_lms in multi_hand:
@@ -130,28 +130,28 @@ class DatasetManager:
 
             cv2.imshow("Dataset Manager", display)
             key = cv2.waitKey(1) & 0xFF
-            if key == 32:  # Пробел
+            if key == 32:  # Space
                 if not recording_started:
                     recording_started = True
-                    print("Запись началась! Покажите жесты. ПРОБЕЛ – стоп.")
+                    print("Recording! Show the signs. SPACE stops.")
                 else:
-                    print("Запись остановлена.")
+                    print("Recording stopped.")
                     break
-            if key == 27:  # ESC отменяет запись
-                print("Запись отменена.")
+            if key == 27:  # ESC cancels the recording
+                print("Recording cancelled.")
                 return
 
-        # Сохраняем в файлы (опционально, чтобы потом можно было загрузить)
+        # Save to files (optional, so it can be loaded later)
         self._save_record_to_disk()
 
-        # Запускаем разметку с этими же данными
+        # Label the very same data
         self.total_frames = len(self.frames)
         self.labels = [None] * self.total_frames
         self.current_idx = 0
         self.label_loop()
 
     def _save_record_to_disk(self):
-        """Сохраняет записанное видео и landmarks на диск (для архива)."""
+        """Saves the recorded video and landmarks to disk (archive)."""
         if not self.frames:
             return
         ts = time.strftime("%Y%m%d_%H%M%S")
@@ -166,16 +166,16 @@ class DatasetManager:
         writer.release()
         with open(pkl_path, 'wb') as f:
             pickle.dump(self.landmarks, f)
-        print(f"Архив сохранён: {video_path} и {pkl_path}")
+        print(f"Archive saved: {video_path} and {pkl_path}")
 
     # ----------------------------------------------------------------------
-    # Загрузка существующего видео (если нужно)
+    # Loading an existing video
     # ----------------------------------------------------------------------
     def load_and_label(self):
-        """Диалог выбора файлов для разметки."""
+        """File dialogs to pick what to label."""
         Tk().withdraw()
         video_path = filedialog.askopenfilename(
-            title="Выберите видео AVI",
+            title="Choose an AVI video",
             filetypes=[("AVI files", "*.avi"), ("All files", "*.*")]
         )
         if not video_path:
@@ -184,21 +184,21 @@ class DatasetManager:
         pkl_path = base + "_landmarks.pkl"
         if not os.path.exists(pkl_path):
             pkl_path = filedialog.askopenfilename(
-                title="Выберите файл landmarks (.pkl)",
+                title="Choose the landmarks file (.pkl)",
                 filetypes=[("Pickle files", "*.pkl"), ("All files", "*.*")]
             )
             if not pkl_path:
-                print("Не выбран файл landmarks, отмена.")
+                print("No landmarks file chosen, cancelled.")
                 return
 
-        # Загружаем landmarks
+        # Load landmarks
         with open(pkl_path, 'rb') as f:
             self.landmarks = pickle.load(f)
 
-        # Загружаем видео
+        # Load the video
         cap = cv2.VideoCapture(video_path)
         if not cap.isOpened():
-            print("Не могу открыть видео для разметки")
+            print("Cannot open the video for labelling")
             return
         self.frames = []
         while True:
@@ -208,7 +208,7 @@ class DatasetManager:
             self.frames.append(frame)
         cap.release()
 
-        # Синхронизируем длины
+        # Align the lengths
         min_len = min(len(self.frames), len(self.landmarks))
         self.frames = self.frames[:min_len]
         self.landmarks = self.landmarks[:min_len]
@@ -219,11 +219,11 @@ class DatasetManager:
         self.label_loop()
 
     # ----------------------------------------------------------------------
-    # Цикл разметки
+    # Labelling loop
     # ----------------------------------------------------------------------
     def label_loop(self):
-        print("Разметка запущена.")
-        print("← → — навигация, буквы/цифры/L/D/ПРОБЕЛ — метка, S — сохранить CSV, ESC — выход")
+        print("Labelling started.")
+        print("<- -> navigate, letters/digits/L/D/SPACE label, S saves the CSV, ESC quits")
 
         cv2.namedWindow("Labeling", cv2.WINDOW_NORMAL)
         cv2.resizeWindow("Labeling", 1200, 700)
@@ -235,10 +235,10 @@ class DatasetManager:
                 break
             elif key == ord('s') or key == ord('S'):
                 self.save_dataset()
-                print("Датасет сохранён.")
-            elif key == 81:  # стрелка влево
+                print("Dataset saved.")
+            elif key == 81:  # left arrow
                 self.current_idx = max(0, self.current_idx - 1)
-            elif key == 83:  # стрелка вправо
+            elif key == 83:  # right arrow
                 self.current_idx = min(self.total_frames - 1, self.current_idx + 1)
             elif key in CLASSES:
                 self.labels[self.current_idx] = key
@@ -247,12 +247,12 @@ class DatasetManager:
         cv2.destroyWindow("Labeling")
 
     # ----------------------------------------------------------------------
-    # Отрисовка окна разметки
+    # Drawing the labelling window
     # ----------------------------------------------------------------------
     def show_label_frame(self):
         canvas = np.zeros((700, 1200, 3), dtype=np.uint8)
 
-        # Текущий кадр
+        # Current frame
         cur_frame = self.frames[self.current_idx].copy()
         cur_lm = self.landmarks[self.current_idx]
         if cur_lm:
@@ -268,7 +268,7 @@ class DatasetManager:
         top_area = canvas[0:550, 0:1200]
         top_area[:] = cv2.resize(cur_frame, (1200, 550))
 
-        # Полоса предыдущих 5 кадров
+        # Strip of the previous 5 frames
         bottom_area = canvas[550:700, 0:1200]
         bottom_area[:] = (40,40,40)
 
@@ -308,10 +308,10 @@ class DatasetManager:
         cv2.imshow("Labeling", canvas)
 
     # ----------------------------------------------------------------------
-    # Сохранение датасета в CSV (6-кадровые окна)
+    # Saving the dataset as CSV (6-frame windows)
     # ----------------------------------------------------------------------
     def save_dataset(self):
-        """Сохраняет окна 6 кадров для всех размеченных позиций."""
+        """Saves 6-frame windows for every labelled position."""
         if not self.frames:
             return
         ts = time.strftime("%Y%m%d_%H%M%S")
@@ -334,10 +334,10 @@ class DatasetManager:
                             features.extend([lm.x, lm.y, lm.z])
                 line = str(label_code) + "," + ",".join([str(v) for v in features]) + "\n"
                 f.write(line)
-        print(f"Датасет сохранён: {csv_path}")
+        print(f"Dataset saved: {csv_path}")
 
 # ------------------------------
-# Запуск
+# Entry point
 # ------------------------------
 if __name__ == "__main__":
     dm = DatasetManager()

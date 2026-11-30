@@ -2,125 +2,127 @@
 
 # 🖐 HandPilot
 
-**Управляйте компьютером жестами рук через обычную веб-камеру**
+**Control your computer with hand gestures through an ordinary webcam**
 
-Курсор · клики · прокрутка · Alt+Tab · громкость · экранная клавиатура · русская дактильная азбука
+Pointer · clicks · scrolling · two-hand zoom · Alt+Tab · volume · on-screen keyboard · Russian fingerspelling
 
 ![Python](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Ubuntu-lightgrey)
 ![MediaPipe](https://img.shields.io/badge/tracking-MediaPipe-0097A7)
 ![Tests](https://github.com/Den-Industries/HandPilot/actions/workflows/tests.yml/badge.svg)
 
+**English** · [Русский](README.ru.md)
+
 </div>
 
-> *English in brief:* HandPilot turns a plain webcam into a hands-free controller: pointer, clicks,
-> scrolling, window switching, volume "knob", on-screen keyboard with word suggestions and Russian
-> sign-language fingerspelling to text. Windows and Ubuntu (X11), Python 3.12, MediaPipe, PySide6.
+## Features
 
-## Возможности
+- **Mouse:** the cursor follows your hand ("touchpad" or "pointer" mode), click, drag, right click, scrolling.
+- **Two-hand zoom:** pinch with both hands and spread them apart to zoom in, bring them together to zoom out
+  (sent as Ctrl + mouse wheel, so it works in browsers, image viewers, documents, maps).
+- **Gesture commands:** swipes for Alt+Tab, task view, browser back/forward; a "knob" for the volume; media keys.
+- **On-screen keyboard** with word suggestions, keys are pressed with a pinch.
+- **Fingerspelling:** letters of the Russian manual alphabet become text; space and delete are gestures too.
+- **First-run tutorial:** every step waits until you actually perform the gesture.
+- **English and Russian interface:** follows the system language, switch it in Settings → General or in the tray menu.
+- **Works offline:** the models ship with the app, no cloud is used.
 
-- **Мышь:** курсор следует за рукой (режим «тачпад» или «указка»), клик, перетаскивание, правый клик, прокрутка.
-- **Жесты-команды:** взмахи для Alt+Tab, обзора окон, назад/вперёд в браузере; «тумблер» для громкости; управление музыкой.
-- **Экранная клавиатура** с подсказками слов, нажатие щипком.
-- **Дактиль:** буквы русской дактильной азбуки превращаются в текст; пробел и удаление символа тоже жестами.
-- **Обучение при первом запуске:** каждый шаг ждёт, пока вы действительно выполните жест.
-- **Работает офлайн:** модели лежат в репозитории, облако не используется.
+## Quick start
 
-## Быстрый старт
+### Windows: ready-made build (recommended)
 
-### Windows: готовая сборка (рекомендуется)
+Extract the **whole** archive and run `HandPilot.exe`. Nothing to install, no internet needed:
+Python and all libraries are inside. The build is made by
+[`tools/portable/build_portable.ps1`](tools/portable/build_portable.ps1) (≈100 MB).
 
-Распакуйте архив **целиком** и запустите `HandPilot.exe`. Ни установка, ни интернет не нужны:
-Python и все библиотеки лежат внутри. Сборка делается скриптом
-[`tools/portable/build_portable.ps1`](tools/portable/build_portable.ps1) (≈100 МБ).
-
-### Из исходников
+### From source
 
 ```bat
-scripts\setup.bat      :: один раз: создаёт .venv-app и ставит зависимости (нужен интернет)
-scripts\run.bat        :: запуск без консоли, значок появится в трее
+scripts\setup.bat      :: once: creates .venv-app and installs dependencies (needs internet)
+scripts\run.bat        :: starts without a console window, the icon appears in the tray
 ```
 
 ```bash
-./scripts/setup.sh     # Ubuntu: системные библиотеки + .venv-app + зависимости
+./scripts/setup.sh     # Ubuntu: system libraries + .venv-app + dependencies
 ./scripts/run.sh
 ```
 
-Ключи запуска: `--dry-run` (распознавать, но не трогать мышь и клавиатуру), `--video файл.avi`
-(демо на видео), `--debug`.
+Command-line options: `--dry-run` (recognise gestures but never touch the mouse or keyboard),
+`--video file.avi` (demo on a video), `--debug`.
 
 ### Ubuntu
 
-Лучше всего работает сессия **«Ubuntu on Xorg»** (шестерёнка на экране входа). В Wayland синтетический
-ввод разрешён только в окнах XWayland. Подробности и ограничения: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#платформы).
+Works best in the **"Ubuntu on Xorg"** session (gear icon on the login screen). Under Wayland synthetic
+input is only allowed in XWayland windows. Details and limitations: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#platforms).
 
-## Жесты
+## Gestures
 
-Показывайте руку ладонью к камере. 👍 с удержанием около секунды открывает меню режимов
-(Мышь · Клавиатура · Дактиль · Пауза).
+Show your hand with the palm towards the camera. 👍 held for about a second opens the mode menu
+(Mouse · Keyboard · Fingerspelling · Pause).
 
-### Режим «Мышь»
+### Mouse mode
 
-| Жест | Действие |
+| Gesture | Action |
 |---|---|
-| 🖐 движение ладонью | курсор |
-| 👌 большой + указательный | клик · держать и вести — перетаскивание · два щипка — двойной клик |
-| большой + средний | правый клик |
-| ✊ кулак и движение | прокрутка («тянем страницу») по вертикали и горизонтали |
-| ✌ «победа» + быстрый взмах | → / ← Alt+Tab и Alt+Shift+Tab · ↑ обзор окон · ↓ рабочий стол |
-| 🤙 «шака» и наклон кисти | как поворот тумблера: вправо — громче, влево — тише |
-| 🤘 «рок» + взмах | → / ← следующий / предыдущий трек · удержать ~0,8 с — пауза / воспроизведение |
-| 🤟 три пальца + взмах | ← назад · → вперёд · ↑ обновить страницу |
+| 🖐 move your palm | cursor |
+| 👌 thumb + index | click · hold and move to drag · two pinches = double click |
+| thumb + middle | right click |
+| ✊ fist and move | scroll ("drag the page") vertically and horizontally |
+| 👌👌 pinch with both hands | spread apart = zoom in · bring together = zoom out (Ctrl + wheel) |
+| ✌ "victory" + quick swipe | → / ← Alt+Tab and Alt+Shift+Tab · ↑ task view · ↓ show desktop |
+| 🤙 "shaka" and tilt the hand | like turning a knob: right = louder, left = quieter |
+| 🤘 "rock" + swipe | → / ← next / previous track · hold ~0.8 s = play / pause |
+| 🤟 three fingers + swipe | ← back · → forward · ↑ reload the page |
 
-Пока показана поза жеста-команды, курсор стоит на месте. Длина взмаха и шаг громкости настраиваются
-в «Настройки → Жесты».
+While a command pose or the two-hand zoom is shown the cursor stays put. Swipe length, volume step
+and zoom step are adjustable in Settings → Gestures.
 
-### Режим «Клавиатура»
+### Keyboard mode
 
-| Жест | Действие |
+| Gesture | Action |
 |---|---|
-| 🖐 наведение ладонью | выбор клавиши |
-| 👌 щипок | нажатие · удержание на ⌫ и стрелках — автоповтор |
+| 🖐 hover with the palm | choose a key |
+| 👌 pinch | press · hold on ⌫ and the arrows to auto-repeat |
 
-### Режим «Дактиль»
+### Fingerspelling mode
 
-| Жест | Действие |
+| Gesture | Action |
 |---|---|
-| буквы русской дактильной азбуки, цифры 1–5 | набор текста |
-| 👍 | пробел (удержание — меню) |
-| 👎 | удалить символ · пока жест удерживается, каждый кивок рукой вниз-вверх стирает ещё один |
+| letters of the Russian manual alphabet, digits 1–5 | typing |
+| 👍 | space (hold: menu) |
+| 👎 | delete a character · while the pose is held, every down-up nod deletes one more |
 
-**Горячие клавиши:** `Ctrl+Alt+H` пауза · `Ctrl+Alt+M` мышь · `Ctrl+Alt+K` клавиатура · `Ctrl+Alt+D` дактиль.
-Физическая мышь продолжает работать параллельно.
+**Hotkeys:** `Ctrl+Alt+H` pause · `Ctrl+Alt+M` mouse · `Ctrl+Alt+K` keyboard · `Ctrl+Alt+D` fingerspelling.
+The physical mouse keeps working alongside.
 
-## Настройки и данные
+## Settings and data
 
-Настройки и выученные слова: `%APPDATA%\HandPilot\` (Linux: `~/.config/HandPilot/`). Логи там же:
-`handpilot.log`, а при сбое запуска ещё и `crash.log`.
+Settings and learned words: `%APPDATA%\HandPilot\` (Linux: `~/.config/HandPilot/`). Logs are there too:
+`handpilot.log`, plus `crash.log` if the start fails.
 
-## Разработка
+## Development
 
 ```text
-handpilot/    приложение (core · tracking · engine · platform · text · ui · assets)
-training/     обучение и анализ данных для дактиля
-tests/        проверки жестов и прогон видео через весь конвейер
-tools/        запись и разметка данных, сборка автономной версии
-scripts/      установка и запуск из исходников
-docs/         подробное описание устройства
+handpilot/    the application (core · tracking · engine · platform · text · ui · assets)
+training/     fingerspelling training and data analysis
+tests/        gesture checks and replaying videos through the whole pipeline
+tools/        data recording and labelling, portable build
+scripts/      install and run from source
+docs/         how it works in detail
 ```
 
 ```bash
-python tests/test_shortcuts.py              # жесты-команды на синтетических данных (нужен только numpy)
-python training/calibrate_poses.py          # пороги поз против размеченных данных
-python training/train_fingerspelling.py     # обучение дактиля и экспорт модели
-python tests/replay_eval.py                 # сквозной прогон записанных видео
+python tests/test_shortcuts.py              # gesture commands and zoom on synthetic data (needs only numpy)
+python training/calibrate_poses.py          # pose thresholds against the labelled data
+python training/train_fingerspelling.py     # train fingerspelling and export the model
+python tests/replay_eval.py                 # end-to-end replay of recorded videos
 ```
 
-Обучающие данные в репозиторий не входят, формат описан в [data/README.md](data/README.md).
-Как устроен конвейер и почему выбран именно MediaPipe: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Training data is not part of the repository, its format is described in [data/README.md](data/README.md).
+How the pipeline works and why MediaPipe was chosen: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-## Лицензия
+## License
 
-Код HandPilot распространяется под лицензией [MIT](LICENSE). Используемые библиотеки имеют свои
-лицензии: MediaPipe (Apache-2.0), OpenCV (Apache-2.0), PySide6/Qt (LGPL-3.0), NumPy (BSD-3-Clause).
-Автономная сборка для Windows содержит эти библиотеки в виде отдельных файлов, их лицензии остаются в силе.
+HandPilot code is released under the [MIT](LICENSE) license. The libraries it uses have their own
+licenses: MediaPipe (Apache-2.0), OpenCV (Apache-2.0), PySide6/Qt (LGPL-3.0), NumPy (BSD-3-Clause).
+The portable Windows build ships these libraries as separate files, their licenses stay in force.

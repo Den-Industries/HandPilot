@@ -52,6 +52,19 @@ class XlibInput:
                 self._xtest.fake_input(self._d, self._X.ButtonRelease, btn)
         self._d.sync()
 
+    def zoom(self, notches):
+        """Ctrl + wheel: positive zooms in."""
+        if not notches:
+            return
+        ctrl = self._d.keysym_to_keycode(self._XK.string_to_keysym("Control_L"))
+        btn = 4 if notches > 0 else 5
+        self._xtest.fake_input(self._d, self._X.KeyPress, ctrl)
+        for _ in range(abs(int(notches))):
+            self._xtest.fake_input(self._d, self._X.ButtonPress, btn)
+            self._xtest.fake_input(self._d, self._X.ButtonRelease, btn)
+        self._xtest.fake_input(self._d, self._X.KeyRelease, ctrl)
+        self._d.sync()
+
     def type_text(self, text):
         # xdotool handles keymap juggling for arbitrary Unicode; fall back to it.
         if shutil.which("xdotool"):
@@ -106,6 +119,13 @@ class YdotoolInput(XlibInput):
         if steps:
             self._scroll_acc[1] -= steps
             subprocess.run(["ydotool", "mousemove", "--wheel", "-x", "0", "-y", str(steps)], check=False)
+
+    def zoom(self, notches):
+        if notches:
+            ctrl = self._CODES["ctrl"]
+            subprocess.run(["ydotool", "key", f"{ctrl}:1"], check=False)
+            subprocess.run(["ydotool", "mousemove", "--wheel", "-x", "0", "-y", str(int(notches))], check=False)
+            subprocess.run(["ydotool", "key", f"{ctrl}:0"], check=False)
 
     def type_text(self, text):
         subprocess.run(["ydotool", "type", "--", text], check=False)

@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QHBox
                                QSlider, QTabWidget, QVBoxLayout, QWidget)
 
 from ..config import Settings
+from ..i18n import LANGUAGES, tr
 from . import theme
 
 
@@ -17,71 +18,99 @@ class SettingsDialog(QDialog):
 
     def __init__(self, settings: Settings, cameras: list[int], parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Настройки HandPilot")
+        self.setWindowTitle(tr("Настройки HandPilot", "HandPilot settings"))
         self.setWindowIcon(theme.app_icon())
-        self.setMinimumWidth(520)
+        self.setMinimumWidth(560)
         self.s = settings
         lay = QVBoxLayout(self)
         tabs = QTabWidget()
         lay.addWidget(tabs)
 
+        # --- General ------------------------------------------------------------
+        gen = self._form(tabs, tr("Общие", "General"))
+        self._combo(gen, tr("Язык интерфейса", "Interface language"), self.s.ui, "language",
+                    [("", tr("Как в системе", "System default")), *LANGUAGES.items()])
+        self._check(gen, tr("Показывать превью камеры", "Show the camera preview"), self.s.ui, "show_preview")
+        self._check(gen, tr("Кольцо-подсказка у курсора", "Hint ring around the cursor"), self.s.ui, "show_hud")
+        self._check(gen, tr("Запускать вместе с системой", "Start with the system"), self.s.ui, "autostart")
+
         # --- Cursor -------------------------------------------------------------
-        cur = self._form(tabs, "Курсор")
-        self._combo(cur, "Режим", self.s.cursor, "mode",
-                    [("relative", "Тачпад (движение руки)"), ("absolute", "Указка (положение руки)")])
-        self._slider(cur, "Скорость", self.s.cursor, "speed", 0.3, 3.0)
-        self._slider(cur, "Ускорение", self.s.cursor, "acceleration", 0.0, 2.0)
-        self._slider(cur, "Плавность", self.s.cursor, "smoothing", 3.0, 0.2,
-                     hint="левее — отзывчивее, правее — плавнее")
-        self._slider(cur, "Отзывчивость на быстрых движениях", self.s.cursor, "responsiveness", 0.05, 2.0)
-        self._slider(cur, "Рабочая зона (режим «Указка»)", self.s.cursor, "active_area", 0.9, 0.3,
-                     hint="правее — меньше движения руки")
-        self._slider(cur, "Скорость прокрутки", self.s.cursor, "scroll_speed", 0.2, 3.0)
-        self._check(cur, "Естественная прокрутка (страница следует за рукой)", self.s.cursor, "natural_scroll")
+        cur = self._form(tabs, tr("Курсор", "Cursor"))
+        self._combo(cur, tr("Режим", "Mode"), self.s.cursor, "mode",
+                    [("relative", tr("Тачпад (движение руки)", "Touchpad (hand movement)")),
+                     ("absolute", tr("Указка (положение руки)", "Pointer (hand position)"))])
+        self._slider(cur, tr("Скорость", "Speed"), self.s.cursor, "speed", 0.3, 3.0)
+        self._slider(cur, tr("Ускорение", "Acceleration"), self.s.cursor, "acceleration", 0.0, 2.0)
+        self._slider(cur, tr("Плавность", "Smoothness"), self.s.cursor, "smoothing", 3.0, 0.2,
+                     hint=tr("левее — отзывчивее, правее — плавнее", "left: more responsive, right: smoother"))
+        self._slider(cur, tr("Отзывчивость на быстрых движениях", "Responsiveness on fast moves"),
+                     self.s.cursor, "responsiveness", 0.05, 2.0)
+        self._slider(cur, tr("Рабочая зона (режим «Указка»)", "Active area (Pointer mode)"),
+                     self.s.cursor, "active_area", 0.9, 0.3,
+                     hint=tr("правее — меньше движения руки", "right: less hand movement"))
+        self._slider(cur, tr("Скорость прокрутки", "Scroll speed"), self.s.cursor, "scroll_speed", 0.2, 3.0)
+        self._check(cur, tr("Естественная прокрутка (страница следует за рукой)",
+                            "Natural scrolling (the page follows the hand)"), self.s.cursor, "natural_scroll")
 
         # --- Gestures -----------------------------------------------------------
-        ges = self._form(tabs, "Жесты")
-        self._slider(ges, "Чувствительность щипка", self.s.gestures, "pinch_on", 0.18, 0.42,
-                     hint="правее — срабатывает раньше", on_change=self._sync_pinch_off)
-        self._slider(ges, "Порог начала перетаскивания", self.s.gestures, "drag_threshold", 0.005, 0.06)
-        self._slider(ges, "Заморозка курсора при клике, мс", self.s.gestures, "click_freeze_ms", 0, 500, integer=True)
-        self._slider(ges, "Удержание 👍 для меню, мс", self.s.gestures, "menu_hold_ms", 600, 2500, integer=True)
-        self._check(ges, "Прокрутка кулаком", self.s.gestures, "scroll_enabled")
-        self._check(ges, "Правый клик (большой + средний)", self.s.gestures, "right_click_enabled")
-        self._check(ges, "Жесты-команды (✌ 🤟 🤘 🤙: окна, трек, громкость)", self.s.gestures, "shortcuts_enabled")
-        self._slider(ges, "Длина взмаха, ладоней (меньше — чувствительнее)", self.s.gestures, "swipe_distance", 1.2, 4.0)
-        self._slider(ges, "Градусов наклона на шаг громкости", self.s.gestures, "knob_step_deg", 5, 30)
+        ges = self._form(tabs, tr("Жесты", "Gestures"))
+        self._slider(ges, tr("Чувствительность щипка", "Pinch sensitivity"), self.s.gestures, "pinch_on", 0.18, 0.42,
+                     hint=tr("правее — срабатывает раньше", "right: triggers earlier"), on_change=self._sync_pinch_off)
+        self._slider(ges, tr("Порог начала перетаскивания", "Drag start threshold"),
+                     self.s.gestures, "drag_threshold", 0.005, 0.06)
+        self._slider(ges, tr("Заморозка курсора при клике, мс", "Cursor freeze on click, ms"),
+                     self.s.gestures, "click_freeze_ms", 0, 500, integer=True)
+        self._slider(ges, tr("Удержание 👍 для меню, мс", "Hold 👍 for the menu, ms"),
+                     self.s.gestures, "menu_hold_ms", 600, 2500, integer=True)
+        self._check(ges, tr("Прокрутка кулаком", "Scroll with a fist"), self.s.gestures, "scroll_enabled")
+        self._check(ges, tr("Правый клик (большой + средний)", "Right click (thumb + middle)"),
+                    self.s.gestures, "right_click_enabled")
+        self._check(ges, tr("Масштаб двумя руками (щипки: развести / свести = Ctrl+колесо)",
+                            "Two-hand zoom (pinches: spread / close = Ctrl+wheel)"), self.s.gestures, "zoom_enabled")
+        self._slider(ges, tr("Шаг масштаба (меньше — чувствительнее)", "Zoom step (lower: more sensitive)"),
+                     self.s.gestures, "zoom_step", 0.05, 0.3)
+        self._check(ges, tr("Жесты-команды (✌ 🤟 🤘 🤙: окна, трек, громкость)",
+                            "Gesture commands (✌ 🤟 🤘 🤙: windows, tracks, volume)"),
+                    self.s.gestures, "shortcuts_enabled")
+        self._slider(ges, tr("Длина взмаха, ладоней (меньше — чувствительнее)",
+                             "Swipe length, palms (lower: more sensitive)"),
+                     self.s.gestures, "swipe_distance", 1.2, 4.0)
+        self._slider(ges, tr("Градусов наклона на шаг громкости", "Tilt degrees per volume step"),
+                     self.s.gestures, "knob_step_deg", 5, 30)
 
         # --- Keyboard & dactyl ---------------------------------------------------
-        kb = self._form(tabs, "Ввод текста")
-        self._combo(kb, "Раскладка по умолчанию", self.s.keyboard, "layout", [("ru", "Русская"), ("en", "English")])
-        self._slider(kb, "Набор наведением, мс (0 — выкл.)", self.s.keyboard, "dwell_ms", 0, 1500, integer=True)
-        self._slider(kb, "Высота клавиатуры", self.s.keyboard, "height_fraction", 0.25, 0.55)
-        self._slider(kb, "Непрозрачность", self.s.keyboard, "opacity", 0.6, 1.0)
-        self._check(kb, "Подсказки слов", self.s.keyboard, "suggestions")
-        self._check(kb, "Звук нажатия", self.s.keyboard, "sound")
-        self._slider(kb, "Дактиль: время удержания буквы, мс", self.s.dactyl, "stable_ms", 60, 800, integer=True)
-        self._slider(kb, "Дактиль: минимальная уверенность", self.s.dactyl, "min_confidence", 0.3, 0.9)
+        kb = self._form(tabs, tr("Ввод текста", "Text input"))
+        self._combo(kb, tr("Раскладка по умолчанию", "Default layout"), self.s.keyboard, "layout",
+                    [("", tr("Как язык интерфейса", "Same as the interface")), ("ru", "Русская"), ("en", "English")])
+        self._slider(kb, tr("Набор наведением, мс (0 — выкл.)", "Dwell typing, ms (0 = off)"),
+                     self.s.keyboard, "dwell_ms", 0, 1500, integer=True)
+        self._slider(kb, tr("Высота клавиатуры", "Keyboard height"), self.s.keyboard, "height_fraction", 0.25, 0.55)
+        self._slider(kb, tr("Непрозрачность", "Opacity"), self.s.keyboard, "opacity", 0.6, 1.0)
+        self._check(kb, tr("Подсказки слов", "Word suggestions"), self.s.keyboard, "suggestions")
+        self._check(kb, tr("Звук нажатия", "Key click sound"), self.s.keyboard, "sound")
+        self._slider(kb, tr("Дактиль: время удержания буквы, мс", "Fingerspelling: letter hold time, ms"),
+                     self.s.dactyl, "stable_ms", 60, 800, integer=True)
+        self._slider(kb, tr("Дактиль: минимальная уверенность", "Fingerspelling: minimum confidence"),
+                     self.s.dactyl, "min_confidence", 0.3, 0.9)
 
         # --- Camera -------------------------------------------------------------
-        cam = self._form(tabs, "Камера")
-        self._combo(cam, "Камера", self.s.camera, "index", [(i, f"Камера #{i}") for i in (cameras or [0])],
-                    restart=True)
-        self._combo(cam, "Разрешение", self.s.camera, "width", [(640, "640×480 (рекомендуется)"), (1280, "1280×720")],
+        cam = self._form(tabs, tr("Камера", "Camera"))
+        self._combo(cam, tr("Камера", "Camera"), self.s.camera, "index",
+                    [(i, tr(f"Камера #{i}", f"Camera #{i}")) for i in (cameras or [0])], restart=True)
+        self._combo(cam, tr("Разрешение", "Resolution"), self.s.camera, "width",
+                    [(640, tr("640×480 (рекомендуется)", "640×480 (recommended)")), (1280, "1280×720")],
                     restart=True, on_change=self._sync_height)
-        self._check(cam, "Зеркальное изображение", self.s.camera, "mirror")
-        self._combo(cam, "Управляющая рука", self.s.tracking, "preferred_hand",
-                    [("any", "Любая"), ("Right", "Правая"), ("Left", "Левая")])
-        self._slider(cam, "Сглаживание скелета", self.s.tracking, "landmark_smoothing", 4.0, 0.5)
-        self._check(cam, "Показывать превью камеры", self.s.ui, "show_preview")
-        self._check(cam, "Кольцо-подсказка у курсора", self.s.ui, "show_hud")
-        self._check(cam, "Запускать вместе с системой", self.s.ui, "autostart")
+        self._check(cam, tr("Зеркальное изображение", "Mirror the image"), self.s.camera, "mirror")
+        self._combo(cam, tr("Управляющая рука", "Controlling hand"), self.s.tracking, "preferred_hand",
+                    [("any", tr("Любая", "Any")), ("Right", tr("Правая", "Right")), ("Left", tr("Левая", "Left"))])
+        self._slider(cam, tr("Сглаживание скелета", "Skeleton smoothing"),
+                     self.s.tracking, "landmark_smoothing", 4.0, 0.5)
 
         row = QHBoxLayout()
-        reset = QPushButton("Сбросить всё")
+        reset = QPushButton(tr("Сбросить всё", "Reset all"))
         reset.setObjectName("ghost")
         reset.clicked.connect(self._reset)
-        ok = QPushButton("Готово")
+        ok = QPushButton(tr("Готово", "Done"))
         ok.setObjectName("primary")
         ok.clicked.connect(self.accept)
         row.addWidget(reset)
@@ -178,8 +207,11 @@ class SettingsDialog(QDialog):
     def _reset(self):
         fresh = Settings()
         fresh.ui.first_run = False
+        fresh.ui.language = self.s.ui.language        # resetting should not switch the language
+        restart = (fresh.camera.index, fresh.camera.width) != (self.s.camera.index, self.s.camera.width)
         for name in ("camera", "tracking", "cursor", "gestures", "keyboard", "dactyl", "ui"):
             setattr(self.s, name, getattr(fresh, name))
         self._emit()
-        self.camera_changed.emit()
+        if restart:
+            self.camera_changed.emit()
         self.accept()

@@ -11,7 +11,7 @@ def create_input():
     if sys.platform.startswith("linux"):
         from .linux import create
         return create()
-    raise RuntimeError(f"Платформа {sys.platform} пока не поддерживается")
+    raise RuntimeError(f"Platform {sys.platform} is not supported yet")
 
 
 def create_hotkeys(mapping: dict):
@@ -52,8 +52,12 @@ def set_autostart(enabled: bool) -> bool:
     launcher = os.path.join(root, "HandPilot.pyw")
     if sys.platform == "win32":
         from .windows import set_autostart as _set
-        pyw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
-        _set(enabled, f'"{pyw}" "{launcher}"')
+        exe = os.path.join(os.path.dirname(root), "HandPilot.exe")   # portable bundle: <bundle>/app/handpilot
+        if os.path.exists(exe):
+            _set(enabled, f'"{exe}"')
+        else:
+            pyw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
+            _set(enabled, f'"{pyw}" "{launcher}"')
         return True
     if sys.platform.startswith("linux"):
         path = os.path.expanduser("~/.config/autostart/handpilot.desktop")

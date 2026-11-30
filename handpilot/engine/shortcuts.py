@@ -22,6 +22,7 @@ from typing import Optional
 import numpy as np
 
 from ..config import GestureSettings
+from ..i18n import tr
 
 SPECIAL_POSES = ("victory", "three", "rock", "shaka")
 WIN = sys.platform == "win32"
@@ -36,24 +37,29 @@ class ShortcutEvent:
     repeat: int = 1
 
 
-_SWIPES: dict[str, dict[str, ShortcutEvent]] = {
-    "victory": {
-        "right": ShortcutEvent("Alt+Tab ▶", (("tab", ("alt",)),)),
-        "left": ShortcutEvent("◀ Alt+Shift+Tab", (("tab", ("alt", "shift")),)),
-        "up": ShortcutEvent("Обзор окон", (("tab", ("win",)),) if WIN else (("super", ()),)),
-        "down": ShortcutEvent("Рабочий стол", (("d", ("win",)),) if WIN else (("d", ("super",)),)),
-    },
-    "three": {
-        "right": ShortcutEvent("Вперёд ▶", (("right", ("alt",)),)),
-        "left": ShortcutEvent("◀ Назад", (("left", ("alt",)),)),
-        "up": ShortcutEvent("Обновить страницу", (("f5", ()),)),
-    },
-    "rock": {
-        "right": ShortcutEvent("⏭ Следующий трек", (("next", ()),)),
-        "left": ShortcutEvent("⏮ Предыдущий трек", (("prev", ()),)),
-    },
-}
-_PLAY_PAUSE = ShortcutEvent("⏯ Пауза / воспроизведение", (("playpause", ()),))
+def _swipes() -> dict[str, dict[str, ShortcutEvent]]:
+    return {
+        "victory": {
+            "right": ShortcutEvent("Alt+Tab ▶", (("tab", ("alt",)),)),
+            "left": ShortcutEvent("◀ Alt+Shift+Tab", (("tab", ("alt", "shift")),)),
+            "up": ShortcutEvent(tr("Обзор окон", "Task view"), (("tab", ("win",)),) if WIN else (("super", ()),)),
+            "down": ShortcutEvent(tr("Рабочий стол", "Desktop"),
+                                  (("d", ("win",)),) if WIN else (("d", ("super",)),)),
+        },
+        "three": {
+            "right": ShortcutEvent(tr("Вперёд ▶", "Forward ▶"), (("right", ("alt",)),)),
+            "left": ShortcutEvent(tr("◀ Назад", "◀ Back"), (("left", ("alt",)),)),
+            "up": ShortcutEvent(tr("Обновить страницу", "Reload page"), (("f5", ()),)),
+        },
+        "rock": {
+            "right": ShortcutEvent(tr("⏭ Следующий трек", "⏭ Next track"), (("next", ()),)),
+            "left": ShortcutEvent(tr("⏮ Предыдущий трек", "⏮ Previous track"), (("prev", ()),)),
+        },
+    }
+
+
+def _play_pause() -> ShortcutEvent:
+    return ShortcutEvent(tr("⏯ Пауза / воспроизведение", "⏯ Play / pause"), (("playpause", ()),))
 
 
 def _wrap(deg: float) -> float:
@@ -121,7 +127,7 @@ class ShortcutDetector:
         if off_axis > 0.5 * dist:                      # diagonal wobble, not a swipe
             return None
         self.track.clear()
-        ev = _SWIPES.get(pose, {}).get(direction)
+        ev = _swipes().get(pose, {}).get(direction)
         if ev is not None:
             self.cooldown_until = t + self.COOLDOWN_S
             self.play_fired = True                      # a swipe cancels the play/pause hold
@@ -134,7 +140,7 @@ class ShortcutDetector:
                                      self.track[-1][2] - self.track[0][2]) > 0.8:
             return None                                 # hand is moving: not a hold
         self.play_fired = True
-        return _PLAY_PAUSE
+        return _play_pause()
 
     def _knob(self, pts: np.ndarray, t: float) -> Optional[ShortcutEvent]:
         # Hand axis (wrist → middle knuckle) as a smoothed unit vector, so the angle never jumps.

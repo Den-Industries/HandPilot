@@ -18,17 +18,21 @@ import numpy as np
 from ..config import Settings
 from ..core import geometry as g
 from ..core.camera import Camera
+from ..i18n import tr
 from ..tracking.mediapipe_tracker import MediaPipeTracker
 from ..tracking.stabilizer import HandStabilizer
 from .cursor import CursorController, PointerMapper
 from .fingerspell import DactylState, Fingerspeller
 from .gestures import GestureRecognizer, GestureState
 from .shortcuts import SPECIAL_POSES, ShortcutDetector, ShortcutEvent
+from .zoom import TwoHandZoom
 
 log = logging.getLogger(__name__)
 
 MODES = ("mouse", "keyboard", "dactyl", "paused")
 MENU_TIMEOUT_S = 8.0
+CAMERA_RETRY_S = 2.0
+TWO_HAND_CLICK_DELAY_S = 0.25   # with two hands in view a click waits this long: it may become a zoom
 
 
 @dataclass
@@ -46,6 +50,7 @@ class FrameState:
     pointer: Optional[tuple[float, float]] = None   # 0..1 overlay coords (keyboard/menu)
     scrolling: bool = False
     dragging: bool = False
+    zooming: bool = False
     dactyl: DactylState = field(default_factory=DactylState)
     frame: Optional[np.ndarray] = None     # small mirrored BGR preview
     aspect: float = 4 / 3
@@ -80,6 +85,9 @@ class Engine:
         self.pointer = PointerMapper()
         self.speller = Fingerspeller(s.dactyl)
         self.shortcuts = ShortcutDetector(s.gestures)
+        self.zoom = TwoHandZoom(s.gestures)
+        self.zooming = False
+        self.pending_press: Optional[float] = None   # deferred left-button press (two hands in view)
         self.button_down = False
         self.scrolling = False
         self.scroll_ref: Optional[np.ndarray] = None
@@ -100,6 +108,7 @@ class Engine:
             self.gestures.reset()
             self.speller.reset()
             self.shortcuts.reset()
+            self.zoom.reset()
             self.pointer.reset()
             self.cursor.reset(self.input.cursor_pos())
 
@@ -124,13 +133,19 @@ class Engine:
         self._thread.start()
 
     def stop(self) -> None:
+        """Blocks until the camera is released, so a new engine can open it right away."""
         self._running = False
         if self._thread is not None:
-            self._thread.join(timeout=2.0)
-        self._release_all()
+            self._thread.join(timeout=5.0)
+            if self._thread.is_alive():
+                log.warning("engine thread did not stop in time")
+        with self._lock:
+            self._release_all()
 
     # ------------------------------------------------------------------ actions
     def _release_all(self) -> None:
+        self.pending_press = None
+        self.zooming = False
         if self.button_down:
             if self.inject:
                 self.input.button("left", False)
@@ -142,18 +157,28 @@ class Engine:
             self.input.move_to(*pos)
 
     # ------------------------------------------------------------------ loop
-    def _run(self) -> None:
+    def _open_camera(self) -> Optional[Camera]:
+        """Keeps trying while the engine runs: the camera may be busy in another app or plugged in later."""
         cam_cfg = self.s.camera
-        camera = Camera(cam_cfg.index, cam_cfg.width, cam_cfg.height, cam_cfg.fps, source=self.video_source)
-        if not camera.start():
+        while self._running:
+            camera = Camera(cam_cfg.index, cam_cfg.width, cam_cfg.height, cam_cfg.fps, source=self.video_source)
+            if camera.start():
+                return camera
             self.on_state(FrameState(mode=self.mode, message=camera.error))
-            self._running = False
+            deadline = time.perf_counter() + CAMERA_RETRY_S
+            while self._running and time.perf_counter() < deadline:
+                time.sleep(0.1)
+        return None
+
+    def _run(self) -> None:
+        camera = self._open_camera()
+        if camera is None:
             return
         try:
             tracker = MediaPipeTracker(self.s.tracking)
         except Exception as e:  # model download / runtime problems
             log.exception("tracker init failed")
-            self.on_state(FrameState(mode=self.mode, message=f"Ошибка трекера: {e}"))
+            self.on_state(FrameState(mode=self.mode, message=tr(f"Ошибка трекера: {e}", f"Tracker error: {e}")))
             camera.stop()
             return
 
@@ -162,7 +187,8 @@ class Engine:
             while self._running:
                 item = camera.read(last_id)
                 if item is None:
-                    self.on_state(FrameState(mode=self.mode, message=camera.error or "Нет кадров с камеры"))
+                    self.on_state(FrameState(mode=self.mode, message=camera.error or tr("Нет кадров с камеры",
+                                                                                 "No frames from the camera")))
                     continue
                 last_id, t_frame, frame = item
                 with self._lock:
@@ -174,8 +200,9 @@ class Engine:
                 t_prev = now
                 state.fps, state.latency_ms = fps, (now - t_frame) * 1000
                 self.on_state(state)
-        except Exception:
+        except Exception as e:
             log.exception("engine crashed")
+            self.on_state(FrameState(mode=self.mode, message=tr(f"Сбой обработки: {e}", f"Processing failed: {e}")))
         finally:
             self._release_all()
             tracker.close()
@@ -189,6 +216,7 @@ class Engine:
         self.cursor.apply_settings(settings.cursor)
         self.speller.cfg = settings.dactyl
         self.shortcuts.cfg = settings.gestures
+        self.zoom.cfg = settings.gestures
         self.stabilizer.preferred_hand = settings.tracking.preferred_hand
         self.stabilizer.filter.min_cutoff = settings.tracking.landmark_smoothing
         self.preview_enabled = settings.ui.show_preview
@@ -214,7 +242,12 @@ class Engine:
         if tracked is None:
             gs = self.gestures.release()
             if gs.pinch_ended and self.mode == "mouse" and not self.menu_open:
+                if self.pending_press is not None and self.inject:   # a quick pinch: still a click
+                    self.input.button("left", True)
+                    self.input.button("left", False)
                 self._release_all()
+            self.zoom.reset()
+            self.zooming = False
             self.cursor.reset()
             self.pointer.reset()
             self.scrolling = False
@@ -243,7 +276,10 @@ class Engine:
         if self.menu_open:
             st.pointer = self.pointer.update(anchor, t, aspect, center=(0.5, 0.5))
         elif self.mode == "mouse":
-            self._mouse(gs, anchor, pts, t, aspect, st)
+            if self._zoom(hands, aspect, t, st):
+                self.cursor.update(anchor, t, aspect, self.input.cursor_pos(), frozen=True)
+            else:
+                self._mouse(gs, anchor, pts, t, aspect, st, two_hands=len(hands) >= 2)
         elif self.mode == "keyboard":
             st.pointer = self.pointer.update(anchor, t, aspect, center=(0.5, 0.55))
         elif self.mode == "dactyl":
@@ -255,11 +291,30 @@ class Engine:
             st.dactyl = ds
         st.menu_open = self.menu_open
         st.scrolling, st.dragging = self.scrolling, self.button_down and self.cursor.drag_free
+        st.zooming = self.zooming
         return st
+
+    def _zoom(self, hands: list, aspect: float, t: float, st: FrameState) -> bool:
+        """Two-hand pinch zoom. Returns True while it owns the hands (no pointer, no clicks)."""
+        active, notches = self.zoom.update(hands, aspect, t)
+        if active and not self.zooming:
+            self.pending_press = None              # the pinch that started it is not a click
+            if self.button_down:
+                if self.inject:
+                    self.input.button("left", False)
+                self.button_down = False
+            self.scrolling = False
+            self.shortcuts.reset()
+        self.zooming = active
+        if notches:
+            st.notice = tr("🔍 Приблизить", "🔍 Zoom in") if notches > 0 else tr("🔍 Отдалить", "🔍 Zoom out")
+            if self.inject:
+                self.input.zoom(notches)
+        return active
 
     # ------------------------------------------------------------------ modes
     def _mouse(self, gs: GestureState, anchor: np.ndarray, pts: np.ndarray, t: float, aspect: float,
-               st: FrameState) -> None:
+               st: FrameState, two_hands: bool = False) -> None:
         cur = self.input.cursor_pos()
         special = self.s.gestures.shortcuts_enabled and gs.pose in SPECIAL_POSES
         if self.s.gestures.shortcuts_enabled:
@@ -289,13 +344,19 @@ class Engine:
             pos = self.cursor.on_pinch_start(t)
             self._move(pos)
             if gs.pinch == "left":
-                if self.inject:
-                    self.input.button("left", True)
-                self.button_down = True
+                if two_hands and self.s.gestures.zoom_enabled:
+                    self.pending_press = t       # may turn into a two-hand zoom in a moment
+                else:
+                    self._press_left()
             elif gs.pinch == "right" and self.inject:
                 self.input.button("right", True)
                 self.input.button("right", False)
+        if (self.pending_press is not None and gs.pinch == "left"
+                and t - self.pending_press >= TWO_HAND_CLICK_DELAY_S):
+            self._press_left()
         if gs.pinch_ended:
+            if self.pending_press is not None:
+                self._press_left()               # released before the delay ran out: a plain click
             if self.button_down:
                 if self.inject:
                     self.input.button("left", False)
@@ -304,6 +365,12 @@ class Engine:
 
         frozen = gs.pinch == "right" or gs.hold_progress > 0 or special
         self._move(self.cursor.update(anchor, t, aspect, cur, frozen=frozen))
+
+    def _press_left(self) -> None:
+        self.pending_press = None
+        if self.inject:
+            self.input.button("left", True)
+        self.button_down = True
 
     def _fire(self, ev: ShortcutEvent, st: FrameState) -> None:
         st.notice = ev.text

@@ -26,9 +26,9 @@ def _filter_native_stderr() -> None:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(prog="handpilot", description="Управление компьютером жестами рук")
-    ap.add_argument("--video", default="", help="использовать видеофайл вместо камеры (демо)")
-    ap.add_argument("--dry-run", action="store_true", help="распознавать, но не двигать мышь и не печатать")
+    ap = argparse.ArgumentParser(prog="handpilot", description="Control your computer with hand gestures")
+    ap.add_argument("--video", default="", help="use a video file instead of the camera (demo)")
+    ap.add_argument("--dry-run", action="store_true", help="recognise gestures but never move the mouse or type")
     ap.add_argument("--debug", action="store_true")
     args = ap.parse_args()
 
@@ -42,6 +42,7 @@ def main() -> int:
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s", **log_file)
     os.environ.setdefault("GLOG_minloglevel", "2")          # quieter MediaPipe
     os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")
+    os.environ.setdefault("OPENCV_LOG_LEVEL", "ERROR")      # camera probing warns for every missing index
 
     from .ui.app import run
     return run(video=args.video, inject=not args.dry_run)

@@ -1,6 +1,6 @@
 """
-Анализатор датасета жестов (исключая класс None).
-Читает все CSV из папки и выводит распределение классов в консоли.
+Gesture dataset analyser (the None class excluded).
+Reads every CSV in a folder and prints the class distribution.
 """
 
 import os
@@ -9,7 +9,7 @@ import pandas as pd
 from collections import Counter
 
 # ------------------------------------------------------------
-# Правильное сопоставление кодов → символы
+# Class code -> symbol
 # ------------------------------------------------------------
 cp1251_to_unicode = {
     224: 'а', 225: 'б', 226: 'в', 227: 'г', 228: 'д', 229: 'е',
@@ -25,13 +25,13 @@ CLASSES.update(cp1251_to_unicode)
 CLASSES.update({49: '1', 50: '2', 51: '3', 52: '4', 53: '5'})
 CLASSES[76] = 'Like'     # L
 CLASSES[68] = 'Dislike'  # D
-CLASSES[32] = 'None'     # пробел (будет исключён)
+CLASSES[32] = 'None'     # space (excluded)
 
 # ------------------------------------------------------------
 def load_all_csvs(directory):
     csv_files = [f for f in os.listdir(directory) if f.endswith('.csv')]
     if not csv_files:
-        print(f"Нет CSV-файлов в папке '{directory}'")
+        print(f"No CSV files in '{directory}'")
         sys.exit(1)
     dfs = []
     for file in csv_files:
@@ -40,24 +40,24 @@ def load_all_csvs(directory):
             df = pd.read_csv(path)
             dfs.append(df)
         except Exception as e:
-            print(f"Ошибка при чтении {file}: {e}")
+            print(f"Error reading {file}: {e}")
     if not dfs:
-        print("Не удалось загрузить ни одного CSV")
+        print("No CSV could be loaded")
         sys.exit(1)
     return pd.concat(dfs, ignore_index=True)
 
 def analyze(df):
     counter = Counter(df['Target'])
 
-    # Исключаем класс None (код 32) из статистики
-    # Закомментируй следующую строку, если хочешь видеть None в отчёте
+    # Leave the None class (code 32) out of the statistics
+    # Comment out the next line to see None in the report
     if 32 in counter:
         del counter[32]
 
     total = sum(counter.values())
     num_classes = len(counter)
     if total == 0:
-        print("Нет данных для отображения (возможно, все примеры — None).")
+        print("Nothing to show (maybe every sample is None).")
         return
 
     sorted_counts = counter.most_common()
@@ -66,19 +66,19 @@ def analyze(df):
     BAR_WIDTH = 50
 
     print("\n" + "=" * 80)
-    print("           РАСПРЕДЕЛЕНИЕ КЛАССОВ В ДАТАСЕТЕ (без None)")
+    print("           CLASS DISTRIBUTION IN THE DATASET (without None)")
     print("=" * 80)
-    print(f"Всего примеров (без None): {total}")
-    print(f"Количество классов: {num_classes}")
-    print(f"Среднее на класс: {total / num_classes:.1f}")
-    print(f"Медиана на класс: {sorted_counts[len(sorted_counts)//2][1]}")
-    print(f"Мин./Макс. примеров: {sorted_counts[-1][1]} / {max_count}")
+    print(f"Samples (without None): {total}")
+    print(f"Classes: {num_classes}")
+    print(f"Mean per class: {total / num_classes:.1f}")
+    print(f"Median per class: {sorted_counts[len(sorted_counts)//2][1]}")
+    print(f"Min / max samples: {sorted_counts[-1][1]} / {max_count}")
     print("=" * 80)
-    print(f"{'Класс':<10} {'Код':<6} {'Кол-во':<8} {'Процент':<8} {'Гистограмма'}")
+    print(f"{'Class':<10} {'Code':<6} {'Count':<8} {'Percent':<8} {'Histogram'}")
     print("-" * 80)
 
     for code, count in sorted_counts:
-        name = CLASSES.get(code, f"код{code}")
+        name = CLASSES.get(code, f"code{code}")
         percent = (count / total) * 100
         bar_len = int((count / max_count) * BAR_WIDTH) if max_count > 0 else 0
         bar = '█' * bar_len
@@ -86,23 +86,23 @@ def analyze(df):
 
     print("=" * 80)
 
-    # Пропущенные классы (кроме None)
+    # Missing classes (except None)
     all_expected = set(CLASSES.keys()) - {32}
     missing = all_expected - set(counter.keys())
     if missing:
-        print("\nКлассы, отсутствующие в датасете:")
+        print("\nClasses missing from the dataset:")
         for code in sorted(missing):
             name = CLASSES[code]
-            print(f"  {name} (код {code})")
+            print(f"  {name} (code {code})")
     else:
-        print("\nВсе ожидаемые классы (кроме None) присутствуют в датасете.")
+        print("\nEvery expected class (except None) is present.")
 
 if __name__ == "__main__":
     data_dir = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "datasets")
     if not os.path.isdir(data_dir):
-        print(f"Папка '{data_dir}' не найдена. Укажите существующую папку с CSV.")
+        print(f"Folder '{data_dir}' not found. Point to an existing folder with CSV files.")
         sys.exit(1)
 
-    print(f"Анализ CSV из папки: {data_dir}")
+    print(f"Analysing CSV files in: {data_dir}")
     df = load_all_csvs(data_dir)
     analyze(df)

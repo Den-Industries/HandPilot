@@ -7,6 +7,8 @@ using System.Windows.Forms;
 
 static class Launcher
 {
+    static readonly bool Ru = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru";
+
     [STAThread]
     static int Main(string[] args)
     {
@@ -15,9 +17,12 @@ static class Launcher
         string script = Path.Combine(root, "app", "HandPilot.pyw");
         if (!File.Exists(python) || !File.Exists(script))
         {
-            MessageBox.Show("Не найдены файлы приложения (папки runtime и app).\n" +
-                            "Распакуйте архив целиком и запускайте HandPilot.exe из распакованной папки, " +
-                            "не из окна архива.", "HandPilot", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(Ru
+                ? "Не найдены файлы приложения (папки runtime и app).\n" +
+                  "Распакуйте архив целиком и запускайте HandPilot.exe из распакованной папки, не из окна архива."
+                : "Application files not found (the runtime and app folders).\n" +
+                  "Extract the whole archive and run HandPilot.exe from the extracted folder, not from inside the archive.",
+                "HandPilot", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
         var cmd = new StringBuilder("\"" + script + "\"");
@@ -33,8 +38,8 @@ static class Launcher
         try { Process.Start(psi); }
         catch (Exception e)
         {
-            MessageBox.Show("Не удалось запустить HandPilot:\n" + e.Message, "HandPilot",
-                            MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show((Ru ? "Не удалось запустить HandPilot:\n" : "Could not start HandPilot:\n") + e.Message,
+                            "HandPilot", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
         return 0;
