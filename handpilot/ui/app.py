@@ -285,7 +285,9 @@ class HandPilotApp(QObject):
             self.hotkeys.stop()
         self.settings.save()
         self.tray.hide()
-        self.qapp.quit()
+        # exit(), not quit(): in Qt 6 quit() first tries to close every window and is cancelled
+        # when one refuses, and the panel refuses on purpose (closing it hides it to the tray).
+        self.qapp.exit(0)
 
 
 def run(video: str = "", inject: bool = True) -> int:
